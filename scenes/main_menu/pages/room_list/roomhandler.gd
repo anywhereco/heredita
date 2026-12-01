@@ -81,6 +81,16 @@ func _load_rooms() -> void:
 	loading_placeholder.hide()
 
 
+func _request_mapper_threaded_load() -> Error:
+	var status := ResourceLoader.load_threaded_get_status(MAPPER_3D_PATH)
+	if (
+		status == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+		or status == ResourceLoader.THREAD_LOAD_LOADED
+	):
+		return OK
+	return ResourceLoader.load_threaded_request(MAPPER_3D_PATH, "PackedScene", false)
+
+
 func enter_mapper(map: MapData = null) -> void:
 	if _mapper_load_started:
 		return
@@ -91,7 +101,7 @@ func enter_mapper(map: MapData = null) -> void:
 	_game_load_progress.clear()
 	_set_game_load_detail(tr("roomlist/loading.mapper.prepare"))
 
-	var err := ResourceLoader.load_threaded_request(MAPPER_3D_PATH, "PackedScene", false)
+	var err := _request_mapper_threaded_load()
 	if err != OK:
 		_fail_game_load(tr("roomlist/loading.mapper.start_failed"))
 
@@ -134,6 +144,11 @@ func _set_game_loading_text() -> void:
 		loading_placeholder_label.text = _game_load_detail
 
 
+static func _close_prompt_after_frame(prompt: PromptInstance) -> void:
+	if is_instance_valid(prompt):
+		Prompts.close_prompt(prompt.idx)
+
+
 func _finish_mapper_load() -> void:
 	var mapper_scene := ResourceLoader.load_threaded_get(MAPPER_3D_PATH) as PackedScene
 	if mapper_scene == null:
@@ -143,16 +158,31 @@ func _finish_mapper_load() -> void:
 	if mapper == null:
 		_fail_game_load(tr("roomlist/loading.mapper.create_failed"))
 		return
-	_close_game_loading_prompt()
+	var loading_prompt := _loading_prompt
+	_loading_prompt = null
+	_loading_prompt_spinner = null
+	_loading_prompt_label = null
 	if not _buffered_map_data.is_empty():
 		Map._instance.set_data(MapData.deserialize(_buffered_map_data))
 		Map._instance.finish_resync()
 	elif _pending_map != null:
 		Map._instance.set_data(_pending_map)
-	if get_tree().current_scene != null:
-		get_tree().current_scene.queue_free()
+	var old_scene := get_tree().current_scene
 	get_tree().root.add_child(mapper)
 	get_tree().current_scene = mapper
+	if is_instance_valid(loading_prompt) and TopLevel.ui != null:
+		var prompt_root := loading_prompt.get_parent().get_parent()
+		if is_instance_valid(prompt_root):
+			prompt_root.reparent(TopLevel.ui, false)
+			RenderingServer.frame_post_draw.connect(
+				_close_prompt_after_frame.bind(loading_prompt), CONNECT_ONE_SHOT
+			)
+		else:
+			Prompts.close_prompt(loading_prompt.idx)
+	elif is_instance_valid(loading_prompt):
+		Prompts.close_prompt(loading_prompt.idx)
+	if old_scene != null:
+		old_scene.queue_free()
 	_mapper_ready = true
 
 
@@ -278,6 +308,7 @@ func join_room(_id: String, creation: Dictionary = {}, map: MapData = null) -> v
 	if _game_loading:
 		return
 	_begin_game_loading(tr("network/status.connecting"))
+	_request_mapper_threaded_load()
 	if creation:
 		assert(map != null, "Attempted to create room with no map")
 		State.client = InfernoSocketClient.new(Statics.SERVER_URL, 0, creation, map.serialize())
