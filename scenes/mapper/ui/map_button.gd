@@ -11,8 +11,8 @@ func _ready() -> void:
 		entry("mapper/map.save", FLOPPY,
 			func() -> void:
 				var data: MapData = Map._instance.get_data()
-				var buffer := data.serialize_with_header()
-				FilePrompter.save(self, buffer, "saved_map.map", "map", "application/heredita-map")
+				var buffer := MapFileIO.save_hmp_buffer(data)
+				FilePrompter.save(self, buffer, "saved_map.hmp", "map", "application/octet-stream")
 		)
 		
 	entry("mapper/map.export", IMAGE,
@@ -32,8 +32,10 @@ func load_map() -> void:
 	var map_file := await FilePrompter.load_file(self, ImagePickerButton.NO_SVG_MAP_FILTER, ImagePickerButton.NO_SVG_MAP_FILTER_WEB, "map")
 	var map_buffer: PackedByteArray = map_file["buffer"]
 	var map_ext: String = map_file["extension"]
-	var map := await MapData.create_from_buffer(map_buffer, map_ext)
+	var map := MapFileIO.load_from_buffer(map_buffer, map_ext)
 	if map.is_ok():
 		State.client.send("load_map")
 		@warning_ignore("unsafe_call_argument")
 		State.client.chunk_sender.send(ISUtil.BinaryEvents.FORCE_RESYNC_MAP, -1, map.val().serialize())
+	else:
+		InfoPrompt.prompt(MapFileIO.error_message_key(map.err_code() as int))

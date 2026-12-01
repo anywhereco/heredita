@@ -24,6 +24,10 @@ var pixel_size: float = DEFAULT_PIXEL_SIZE
 
 var hwrap: bool = true
 var vwrap: bool = false
+var created_with: String = ""
+## Opaque extra data from .hmp files (unknown 1.y data.json fields, marking types, extra ZIP files)
+## preserved across load -> play -> save round-trips.
+var hmp_extras: Dictionary = {}
 
 const PACKAGE_VERSION = 6
 
@@ -47,6 +51,8 @@ func package() -> Dictionary[String, Variant]:
 		"pixel_size": pixel_size,
 		"hwrap": hwrap,
 		"vwrap": vwrap,
+		"created_with": created_with,
+		"hmp_extras": hmp_extras,
 	}
 
 
@@ -67,8 +73,12 @@ func serialize_with_header() -> PackedByteArray:
 	content.append_array(compressed_data)
 	return content
 
+static func is_legacy_map_buffer(data: PackedByteArray) -> bool:
+	return data.size() >= 16 and data.decode_u64(0) == _MAGIC_FILE_HEADER
+
+
 static func read_from_buffer(data: PackedByteArray) -> Result:
-	if data.decode_u64(0) != _MAGIC_FILE_HEADER:
+	if not is_legacy_map_buffer(data):
 		return Result.err(FileReadErrors.NOT_HEREDITA_MAP)
 	var decompressed := data.slice(16).decompress(data.decode_u64(8), FileAccess.COMPRESSION_ZSTD)
 	return Result.ok(deserialize(decompressed))
@@ -80,7 +90,7 @@ static func read_from_file(path: String) -> Result:
 	
 static func create_from_buffer(data: PackedByteArray, format: String) -> Result:
 	var _map: MapData
-	var is_map := data.decode_u64(0) == _MAGIC_FILE_HEADER
+	var is_map := is_legacy_map_buffer(data)
 	if is_map:
 		var result := read_from_buffer(data)
 		if result.is_ok():
@@ -172,6 +182,10 @@ static func deserialize(serialized: PackedByteArray, is_server: bool = false) ->
 			md.vwrap = map_data["vwrap"]
 		if md.vwrap == null:
 			md.vwrap = false
+	if map_data.get("created_with") is String:
+		md.created_with = map_data["created_with"]
+	if map_data.get("hmp_extras") is Dictionary:
+		md.hmp_extras = (map_data["hmp_extras"] as Dictionary).duplicate(true)
 	if map_data.get("texts") is Array:
 		md.texts.load_labels(map_data["texts"] as Array, Vector2(md.image.get_size()))
 	if map_data.get("overlays") is Array:

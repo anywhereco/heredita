@@ -629,6 +629,27 @@ msgstr "Export this map"
 msgid "mapper/map.load"
 msgstr "Load a map"
 
+msgid "mapper/map.error.unsupported_version"
+msgstr "This map uses an unsupported file version and cannot be loaded by this version of Heredita."
+
+msgid "mapper/map.error.invalid_version"
+msgstr "This map file has an invalid version header."
+
+msgid "mapper/map.error.missing_file"
+msgstr "This map file is missing required data."
+
+msgid "mapper/map.error.invalid_basemap"
+msgstr "The base map image in this file could not be read."
+
+msgid "mapper/map.error.invalid_json"
+msgstr "This map file contains corrupted data."
+
+msgid "mapper/map.error.io"
+msgstr "Could not read the map file."
+
+msgid "mapper/map.error.invalid_format"
+msgstr "Invalid map or image file."
+
 msgid "mapper/overlay.load"
 msgstr "Load an overlay"
 

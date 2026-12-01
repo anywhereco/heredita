@@ -6,6 +6,8 @@ static var _instance: Map
 @export_range(1.0 / 20, 1, 1.0 / 20, "suffix:units/px") var pixel_size: float = 1.0 / 10
 var hwrap: bool = true
 var vwrap: bool = false
+var created_with: String = ""
+var hmp_extras: Dictionary = {}
 
 @onready var player_camera: Camera3D = $"../LocalPlayer/CameraPivot/CameraArm/PlayerCamera"
 @onready var water: MeshInstance3D = $"../Water"
@@ -239,6 +241,8 @@ func get_data() -> MapData:
 	data.pixel_size = pixel_size
 	data.hwrap = hwrap
 	data.vwrap = vwrap
+	data.created_with = created_with
+	data.hmp_extras = hmp_extras.duplicate(true)
 	data.calendar = calendar.dupe()
 	return data
 
@@ -248,6 +252,8 @@ func set_data(data: MapData) -> void:
 	pixel_size = data.pixel_size
 	hwrap = data.hwrap
 	vwrap = data.vwrap
+	created_with = data.created_with
+	hmp_extras = data.hmp_extras.duplicate(true)
 	original_map_size = original_map.get_size()
 	original_map_size_exclusive = original_map_size - Vector2(1, 1)
 	calendar = data.calendar.dupe()
