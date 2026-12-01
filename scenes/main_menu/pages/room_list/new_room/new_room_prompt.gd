@@ -4,7 +4,7 @@ const GALLERY := preload("res://scenes/main_menu/pages/room_list/new_room/galler
 
 ## When the gallery is made, *the same mapdata* is sent to it!!
 #eventually this will be an actual Map object
-var map := ReactiveMapData.new(MapData.read_from_file("assets/map/maps/map.map").val() as MapData)
+var map := ReactiveMapData.new(MapFileIO.load_from_file("res://assets/map/maps/map.hmp").val() as MapData)
 var _image: Image = null
 @onready var roomname: LineEdit = %Name
 
