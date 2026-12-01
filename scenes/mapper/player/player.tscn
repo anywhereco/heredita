@@ -8,57 +8,30 @@
 [ext_resource type="Script" uid="uid://bnnb4ayaos0ow" path="res://scenes/mapper/player/camera3d.gd" id="6_4te7a"]
 [ext_resource type="Shader" uid="uid://dj31ahrqcgryp" path="res://scenes/mapper/player/typing_indicator.gdshader" id="7_ogm7l"]
 [ext_resource type="Texture2D" uid="uid://bvwhjauija2h7" path="res://assets/misc/typing/indicator.png" id="8_43hv6"]
+[ext_resource type="Shader" uid="uid://dq3bodo5tsafr" path="res://scenes/mapper/player/player_body.gdshader" id="9_player_body"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_76f00"]
 
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_hf3r0"]
 load_path = "res://.godot/imported/flag.png-b8b21934f29684412476c2c9bc299819.s3tc.ctex"
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1goaf"]
-render_priority = 3
-transparency = 1
-shading_mode = 0
-diffuse_mode = 3
-disable_fog = true
-albedo_texture = ExtResource("3_43hv6")
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_agntw"]
-resource_local_to_scene = true
-render_priority = 2
-next_pass = SubResource("StandardMaterial3D_1goaf")
-transparency = 1
-shading_mode = 0
-diffuse_mode = 3
-albedo_color = Color(0, 0, 0, 1)
-grow = true
-grow_amount = 0.04
-stencil_mode = 3
-stencil_flags = 1
-stencil_compare = 5
-metadata/_stencil_owned = true
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mxy8m"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_mxy8m"]
 resource_local_to_scene = true
 render_priority = 1
-next_pass = SubResource("StandardMaterial3D_agntw")
-diffuse_mode = 3
-disable_fog = true
-albedo_color = Color(0.907145, 0.907145, 0.907145, 1)
-albedo_texture = SubResource("CompressedTexture2D_hf3r0")
-metallic_specular = 0.14
-roughness = 0.0
-emission = Color(1, 1, 1, 1)
-emission_energy_multiplier = 3.28
-rim_tint = 0.0
-backlight = Color(1, 1, 1, 1)
-texture_repeat = false
-grow_amount = 1.255
-stencil_mode = 1
-stencil_flags = 2
-stencil_outline_thickness = 0.04
+shader = ExtResource("9_player_body")
+shader_parameter/albedo_color = Color(0.907145, 0.907145, 0.907145, 1)
+shader_parameter/albedo_texture = SubResource("CompressedTexture2D_hf3r0")
+shader_parameter/face_texture = ExtResource("3_43hv6")
+shader_parameter/sun_direction = Vector3(-0.76604444, 0.6427876, 0)
+shader_parameter/sun_color = Color(1, 0.9666667, 0.9, 1)
+shader_parameter/sky_ambient = Color(0.55, 0.62, 0.72, 1)
+shader_parameter/ground_ambient = Color(0.08, 0.06, 0.05, 1)
+shader_parameter/sun_energy = 1.0
+shader_parameter/outline_color = Color(0, 0, 0, 1)
+shader_parameter/outline_thickness = 0.34
 
 [sub_resource type="SphereMesh" id="SphereMesh_esljd"]
-material = SubResource("StandardMaterial3D_mxy8m")
+material = SubResource("ShaderMaterial_mxy8m")
 radial_segments = 36
 rings = 18
 

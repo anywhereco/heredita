@@ -8,7 +8,7 @@ var hwrap: bool = true
 var vwrap: bool = false
 
 @onready var player_camera: Camera3D = $"../LocalPlayer/CameraPivot/CameraArm/PlayerCamera"
-@onready var water: MeshInstance3D = $"../Water"
+@onready var water: Sprite3D = $"../Water"
 
 @onready var chunk_container_node: Node3D = $MapChunks
 @onready var preview_plane: Sprite3D = $PreviewPlane
@@ -26,7 +26,9 @@ var chunks: Array[Array] = []
 ## Array[Array[Image]], x,y/z order
 var chunk_images: Array[Array] = []
 
-var original_map: Image = preload("uid://do2qcumlvx0lo")
+const DEFAULT_MAP_PATH := "uid://do2qcumlvx0lo"
+
+var original_map: Image = null
 var original_map_size: Vector2
 var original_map_size_exclusive: Vector2
 
@@ -273,15 +275,18 @@ func _init() -> void:
 
 func load_from_original() -> void:
 	reset_chunks()
-	water.mesh.size = map_space_to_world_space(Vector2.ZERO).abs() * 2
+	var water_size := map_space_to_world_space(Vector2.ZERO).abs() * 2
+	water.scale = Vector3(water_size.x, 1.0, water_size.y)
 	map_world_bounds = Rect2(
-		map_space_to_world_space(Vector2.ZERO), map_space_to_world_space(Vector2.ZERO).abs() * 2
+		map_space_to_world_space(Vector2.ZERO), water_size
 	)
 	map_text.rebuild()
 	map_overlays.rebuild()
 
 
 func reset_chunks() -> void:
+	if original_map == null:
+		original_map = load(DEFAULT_MAP_PATH) as Image
 	_dirty_chunks.clear()
 	chunk_creation_mutexes.clear()
 	chunks.clear()
@@ -347,7 +352,9 @@ func add_chunks() -> void:
 
 
 func _ready() -> void:
-	_setup_brush_preview_shader()
+	var water_img := Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
+	water_img.fill(Color.WHITE)
+	water.texture = ImageTexture.create_from_image(water_img)
 	Settings.get_reactive("map_brightness").value_changed.connect(brightness_change)
 	if not pending_markings.is_empty():
 		map_markings.set_markings(pending_markings)
@@ -467,19 +474,28 @@ func _get_map_chunk_texture(x: int, y: int) -> Texture2D:
 
 
 func _setup_brush_preview_shader() -> void:
+	if brush_preview_material != null:
+		return
 	var fallback_image := Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
 	fallback_image.fill(Color.TRANSPARENT)
 	brush_preview_fallback_texture = ImageTexture.create_from_image(fallback_image)
 	brush_preview_mask_texture = ImageTexture.create_from_image(brush_shape_map.get_as_image(1))
-	brush_preview_material = preview_plane.material_override as ShaderMaterial
-	if brush_preview_material == null:
-		push_error("PreviewPlane needs a ShaderMaterial for the brush preview")
-		return
+	brush_preview_material = ShaderMaterial.new()
+	brush_preview_material.render_priority = 2
+	brush_preview_material.shader = load("res://scenes/mapper/map/brush_preview.gdshader") as Shader
+	brush_preview_material.set_shader_parameter("map_size", Vector2i(1, 1))
+	brush_preview_material.set_shader_parameter("brush_pixel_origin", Vector2i(0, 0))
+	brush_preview_material.set_shader_parameter("first_chunk", Vector2i(0, 0))
+	brush_preview_material.set_shader_parameter("target_color", Color.WHITE)
+	brush_preview_material.set_shader_parameter("preview_color", Color(1, 1, 1, 0.5))
+	brush_preview_material.set_shader_parameter("targeted", true)
+	brush_preview_material.set_shader_parameter("preview_enabled", false)
 	brush_preview_material.set_shader_parameter("brush_mask", brush_preview_mask_texture)
 	brush_preview_material.set_shader_parameter("map_00", brush_preview_fallback_texture)
 	brush_preview_material.set_shader_parameter("map_10", brush_preview_fallback_texture)
 	brush_preview_material.set_shader_parameter("map_01", brush_preview_fallback_texture)
 	brush_preview_material.set_shader_parameter("map_11", brush_preview_fallback_texture)
+	preview_plane.material_override = brush_preview_material
 	preview_plane.texture = brush_preview_mask_texture
 	preview_plane.modulate = Color.WHITE
 
@@ -552,6 +568,9 @@ func _process(delta: float) -> void:
 		_last_camera_rot = Vector2(cam.rotation.y, cam.rotation.x)
 		update_map_pos()
 	if MapperRoot._instance.tool.value == MapperRoot.Tool.BRUSH:
+		if brush_preview_material == null:
+			_setup_brush_preview_shader()
+			update_brush_preview()
 		preview_plane.visible = true
 	else:
 		preview_plane.visible = false
