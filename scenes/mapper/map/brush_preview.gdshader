@@ -16,7 +16,7 @@ uniform vec4 preview_color : source_color = vec4(1.0, 1.0, 1.0, 0.5);
 uniform bool targeted = true;
 uniform bool preview_enabled = false;
 
-const int CHUNK_SIZE = 256;
+const int CHUNK_SIZE = 512;
 const float COLOR_EPSILON = 0.00001;
 
 vec4 get_map_color(ivec2 brush_pixel) {

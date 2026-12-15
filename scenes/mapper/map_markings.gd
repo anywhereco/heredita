@@ -172,7 +172,7 @@ func get_at_position(position: Vector2, allowed_types: Array[String] = []) -> Ma
 func rebuild() -> void:
 	var city_idx := 0
 	var fort_idx := 0
-	var active_label_ids: Array[String] = []
+	var active_label_ids: Dictionary[String, bool] = {}
 	for object: MapObject in map_objects.values():
 		if object.marking_type == "city" and city_idx < MAX_MARKINGS:
 			cities_mesh.multimesh.set_instance_transform(city_idx, object.transform)
@@ -183,14 +183,14 @@ func rebuild() -> void:
 			forts_mesh.multimesh.set_instance_color(fort_idx, object.color)
 			fort_idx += 1
 		if not object.name.is_empty():
-			active_label_ids.append(object.id)
+			active_label_ids[object.id] = true
 			_update_label(object)
 	cities_mesh.multimesh.visible_instance_count = city_idx
 	forts_mesh.multimesh.visible_instance_count = fort_idx
 
 	var label_ids: Array = labels.keys()
 	for id: String in label_ids:
-		if not id in active_label_ids:
+		if not active_label_ids.has(id):
 			labels[id].queue_free()
 			labels.erase(id)
 
@@ -210,20 +210,10 @@ func _update_label(object: MapObject) -> void:
 		label.outline_size = 5
 		label.render_priority = 2
 		label.outline_render_priority = 1
+		label.visibility_range_end = LABEL_VISIBLE_DISTANCE
 		labels[object.id] = label
 		text_meshes.add_child(label)
 	label.text = object.name
 	label.modulate = LABEL_COLOR
 	label.outline_modulate = LABEL_OUTLINE_COLOR
 	label.position = Vector3(object.position.x, 0.7 * object.scale, object.position.y)
-
-
-func _process(_delta: float) -> void:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return
-	for label: Label3D in labels.values():
-		label.visible = (
-			camera.global_position.distance_squared_to(label.global_position)
-			<= LABEL_VISIBLE_DISTANCE_SQ
-		)

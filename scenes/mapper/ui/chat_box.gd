@@ -18,6 +18,8 @@ const MAX_LINES = 500
 
 func _ready() -> void:
 	text_box_default_placeholder = text_box.placeholder_text
+	scroll.resized.connect(_update_messages_width)
+	_update_messages_width()
 	if State.room:
 		$PanelContainer/MarginContainer/ChatSP.hide()
 		text_box.editable = true
@@ -28,8 +30,11 @@ func _ready() -> void:
 		State.client.message_received.connect(receive_message)
 
 
-func _process(delta: float) -> void:
+func _update_messages_width() -> void:
 	messages.custom_minimum_size.x = scroll.size.x - scroll.get_v_scroll_bar().size.x
+
+
+func _process(delta: float) -> void:
 	if typing_timer > 0:
 		typing_timer = max(0, typing_timer-delta)
 		if typing_timer == 0:
