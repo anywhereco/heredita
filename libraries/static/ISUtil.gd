@@ -275,20 +275,24 @@ class ChunkSender:
 		return chunk_id
 
 	func send(event: int, target: int, message: PackedByteArray) -> Error:
+		return await send_compressed(
+			event, target, message.compress(FileAccess.COMPRESSION_FASTLZ), message.size()
+		)
+
+	func send_compressed(
+		event: int, target: int, compressed_data: PackedByteArray, uncompressed_size: int
+	) -> Error:
 		if current_channel_count == MAX_CHANNELS:
 			return ERR_BUSY
 		var channel := current_channel_count
 		current_channel_count += 1
 
-		var uncompressed_size := message.size()
-		message = message.compress(FileAccess.COMPRESSION_FASTLZ)
-
-		var size := message.size()
+		var size := compressed_data.size()
 
 		@warning_ignore("integer_division")
 		var chunk_size := LARGE_PACKET_BUDGET / (PACKETS_PER_CHANNEL * MAX_CHANNELS)
 
-		var total_chunk_count := ceili(message.size() / (chunk_size as float))
+		var total_chunk_count := ceili(size / (chunk_size as float))
 		var chunk_ids: Array[int] = []
 
 		var acknowledge_chunk := func(id: int) -> void: chunk_ids.erase(id)
@@ -300,7 +304,7 @@ class ChunkSender:
 				await chunk_recieved
 			chunk_ids.append(chunk_id)
 
-			var chunk_data := message.slice(
+			var chunk_data := compressed_data.slice(
 				chunk_count * chunk_size, mini((chunk_count + 1) * chunk_size, size)
 			)
 			send_to_socket.call(
