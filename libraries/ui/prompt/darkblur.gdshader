@@ -2,7 +2,7 @@ shader_type canvas_item;
 
 // from: https://godotshaders.com/shader/web-safe-darkened-gaussian-blur/
 
-uniform sampler2D SCREEN_TEXTURE: hint_screen_texture,repeat_disable, filter_nearest;
+uniform sampler2D SCREEN_TEXTURE: hint_screen_texture, repeat_disable, filter_linear_mipmap;
 /**
 * How blurry the result should be.
 * Limited to 20 because of performance, if you want feel free to break it.
@@ -17,39 +17,29 @@ uniform bool enable_blur = true;
 */
 uniform float mix_percentage: hint_range(0.0, 1.0) = 0.3;
 
-float gaussianDistribution(float x, float STD){ // STD stands for standard deviation
-	return exp(-(x*x)/(2.*STD*STD))/(sqrt(2.*PI)*STD);
-}
-
-vec3 gaussianblur(sampler2D sampler, vec2 pos, vec2 pixel_size, float sigmaUsed, int radius){
-    vec3 blurredPixel = vec3(0.0);
-    float total_weight = 0.0;
-	// Loop over the radius (tecnically its a square)
-    for(int i = -radius ; i <= radius; i++){
-        for(int j = -radius; j <= radius; j++){
-			// Calculate the offset from the current pixel
-			vec2 offset = vec2(float(i), float(j))*pixel_size;
-			vec2 changedPos = pos + offset;
-
-			// Calculate the weight based on the Gaussian distribution multiplying both dimentions (how far are X and Y form the center (pos))
-			float weight = gaussianDistribution(float(i), sigmaUsed)*gaussianDistribution(float(j), sigmaUsed);
-			// Add the weighted color value to the blurred pixel
-			blurredPixel += texture(SCREEN_TEXTURE, changedPos).rgb * weight;
-			total_weight += weight;
-        }
-    }
-	// Normalize the blurred pixel color by the total weight
-	blurredPixel/=total_weight;
-    return blurredPixel;
-}
 void fragment() {
 	vec3 pixel;
 	if (enable_blur) {
-		pixel = gaussianblur(SCREEN_TEXTURE, SCREEN_UV, SCREEN_PIXEL_SIZE, strength, int(round(3.0 * strength)));
+		float radius = max(strength, 1.0);
+		float lod = clamp(log2(radius), 0.0, 4.0);
+		vec2 step_uv = SCREEN_PIXEL_SIZE * radius;
+		vec3 sum = textureLod(SCREEN_TEXTURE, SCREEN_UV, lod).rgb * 0.25;
+		sum += (
+			textureLod(SCREEN_TEXTURE, SCREEN_UV + vec2(step_uv.x, 0.0), lod).rgb
+			+ textureLod(SCREEN_TEXTURE, SCREEN_UV - vec2(step_uv.x, 0.0), lod).rgb
+			+ textureLod(SCREEN_TEXTURE, SCREEN_UV + vec2(0.0, step_uv.y), lod).rgb
+			+ textureLod(SCREEN_TEXTURE, SCREEN_UV - vec2(0.0, step_uv.y), lod).rgb
+		) * 0.125;
+		sum += (
+			textureLod(SCREEN_TEXTURE, SCREEN_UV + step_uv, lod).rgb
+			+ textureLod(SCREEN_TEXTURE, SCREEN_UV - step_uv, lod).rgb
+			+ textureLod(SCREEN_TEXTURE, SCREEN_UV + vec2(step_uv.x, -step_uv.y), lod).rgb
+			+ textureLod(SCREEN_TEXTURE, SCREEN_UV + vec2(-step_uv.x, step_uv.y), lod).rgb
+		) * 0.0625;
+		pixel = sum;
 	} else {
 		pixel = texture(SCREEN_TEXTURE, SCREEN_UV).rgb;
 	}
 	vec3 color = mix(pixel, vec3(0.0), mix_percentage);
-    // The radius is 3*strength because it is the point where the Gaussian weight is near zero.
-    COLOR = vec4(color, 1);
+	COLOR = vec4(color, 1.0);
 }
