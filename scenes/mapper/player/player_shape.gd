@@ -8,6 +8,8 @@ var last_vel := Vector2.ZERO
 var vertical_target := 0.0
 var last_vertical_vel := 0.0
 var vertical_stretch := 1.0
+var _is_ghosted := false
+var _ghost_tween: Tween = null
 
 
 # Called when the node enters the scene tree for the first time.
@@ -16,13 +18,18 @@ func _ready() -> void:
 
 
 func ghost(enable: bool) -> void:
-	var tween := create_tween()
+	if enable == _is_ghosted:
+		return
+	_is_ghosted = enable
+	if _ghost_tween != null and _ghost_tween.is_valid():
+		_ghost_tween.kill()
+	_ghost_tween = create_tween()
 	if enable:
 		(mesh as PrimitiveMesh).material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	else:
 		(mesh as PrimitiveMesh).material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	tween.tween_property((mesh as PrimitiveMesh).material, "albedo_color:a", 0.2 if enable else 1.0, 0.5)
-	tween.parallel().tween_property(
+	_ghost_tween.tween_property((mesh as PrimitiveMesh).material, "albedo_color:a", 0.2 if enable else 1.0, 0.5)
+	_ghost_tween.parallel().tween_property(
 		(mesh as PrimitiveMesh).material.next_pass, "albedo_color:a", 0.2 if enable else 1.0, 0.5
 	)
 
