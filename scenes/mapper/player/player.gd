@@ -232,11 +232,10 @@ func mouse_pos_on_map() -> Vector2:
 
 func _process(_delta: float) -> void:
 	if not local:
-		@warning_ignore("unsafe_call_argument")
-		if position.distance_to($/root/Mapper3D/LocalPlayer.position) < 0.9:  #slightly less than full diameter
-			$PlayerShape.ghost(true)
-		else:
-			$PlayerShape.ghost(false)
+		if PlayerMovement._local_inst != null:
+			$PlayerShape.ghost(
+				position.distance_squared_to(PlayerMovement._local_inst.position) < 0.81
+			)
 		@warning_ignore("unsafe_call_argument")
 		var name_distance: float = get_tree().root.get_camera_3d().global_position.distance_to(
 			$Name.global_position

@@ -9,7 +9,8 @@ var room: Room = null
 @onready var server_controller: ServerController = get_parent()
 @onready var ws_server: WSServer = get_parent().ws_server
 @onready var _peer_messages := PeerMessages.new(ws_server)
-var connected_peers := []  #peers that have finished making a connection
+var connected_peers: Dictionary[int, bool] = {}  #peers that have finished making a connection
+var _peer_to_player: Dictionary[int, int] = {}
 
 var tasks: Array[Task] = []
 var _map_send_queues: Dictionary[int, Array] = {}
@@ -26,15 +27,14 @@ func _get_verification(target_eid: int) -> Result:
 
 
 func peer_player_id(peer_id: int) -> int:
-	for player_id: int in room.players.keys():
-		if room.players.getv(player_id).peer_id == peer_id:
-			return player_id
-	return -1
+	return _peer_to_player.get(peer_id, -1)
 
 
 func _on_peer_close(peer_id: int) -> void:
 	_map_send_queues.erase(peer_id)
+	connected_peers.erase(peer_id)
 	var player_id := peer_player_id(peer_id)
+	_peer_to_player.erase(peer_id)
 	room.players.erase(player_id)
 	send_event("_is2_player_exit", player_id)
 	if room.close_on_empty and not room.players.keys():
@@ -58,25 +58,38 @@ func send_event(event: String, details: Variant, origin_id := -1) -> Error:
 
 
 func send_binary_event(event: int, details: PackedByteArray) -> Error:
-	for player_id: int in room.players.keys():
+	var player_ids := room.players.keys()
+	if player_ids.is_empty():
+		return OK
+	if event in [ISUtil.BinaryEvents.SYNC_MAP, ISUtil.BinaryEvents.FORCE_RESYNC_MAP]:
+		var compressed := details.compress(FileAccess.COMPRESSION_FASTLZ)
+		for player_id: int in player_ids:
+			_queue_map_event(room.players.getv(player_id).peer_id, event, compressed, details.size())
+		return OK
+	for player_id: int in player_ids:
 		var peer_id: int = room.players.getv(player_id).peer_id
-		if event in [ISUtil.BinaryEvents.SYNC_MAP, ISUtil.BinaryEvents.FORCE_RESYNC_MAP]:
-			_queue_map_event(peer_id, event, details)
-			continue
 		var error := ws_server.send_targeted_binary(peer_id, event, details)
 		if error:
 			return error
 	return OK
 
 
-func _queue_map_event(peer_id: int, event: int, details: PackedByteArray) -> void:
+func _queue_map_event(
+	peer_id: int, event: int, details: PackedByteArray, uncompressed_size: int = -1
+) -> void:
+	var compressed := details
+	if uncompressed_size == -1:
+		uncompressed_size = details.size()
+		compressed = details.compress(FileAccess.COMPRESSION_FASTLZ)
 	if _map_send_queues.has(peer_id):
-		_map_send_queues[peer_id].append([event, details])
+		_map_send_queues[peer_id].append([event, compressed, uncompressed_size])
 		return
-	_map_send_queues[peer_id] = [[event, details]]
+	_map_send_queues[peer_id] = [[event, compressed, uncompressed_size]]
 	while _map_send_queues.has(peer_id) and not _map_send_queues[peer_id].is_empty():
 		var packet: Array = _map_send_queues[peer_id].pop_front()
-		await ws_server.send_targeted_chunk_data(peer_id, int(packet[0]), packet[1] as PackedByteArray)
+		await ws_server.send_targeted_compressed_chunk_data(
+			peer_id, int(packet[0]), packet[1] as PackedByteArray, int(packet[2])
+		)
 	_map_send_queues.erase(peer_id)
 
 
@@ -190,6 +203,7 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 		room.creator_ip = ws_server.peer_ip(peer_id)
 
 	room.players.setv(player_id, player)
+	_peer_to_player[peer_id] = player_id
 
 	ws_server.send_targeted_event(
 		peer_id,
@@ -210,7 +224,7 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 	room.map.calendar.update_from_lpt = false
 
 	room.player_ids_chronological.append(player_id)
-	connected_peers.append(peer_id)
+	connected_peers[peer_id] = true
 
 
 func parse_player_id(data: Variant) -> int:
@@ -361,9 +375,11 @@ func revert_peer_drawing(peer: int) -> void:
 	var pixel_list: PackedInt32Array = room.map.map_player_pixels.get(user, PackedInt32Array())
 	for index in pixel_list:
 		if room.map.map_last_painter[index] == user:
+			@warning_ignore("integer_division")
 			var x := index % room.map.map_width
+			@warning_ignore("integer_division")
 			var y := index / room.map.map_width
-			room.map.image.set_pixel(x, y, room.map.map_last_color[index])
+			room.map.image.set_pixel(x, y, Color.hex(room.map.map_last_color[index] & 0xFFFFFFFF))
 			room.map.map_last_painter[index] = -2
 	room.map.map_player_pixels.erase(user)
 
@@ -375,7 +391,7 @@ func _closed(peer_id: int, _code: int, _reason: String) -> void:
 
 
 func _text_data(peer_id: int, data: Dictionary) -> void:
-	if peer_id in connected_peers:
+	if connected_peers.has(peer_id):
 		var data_json := Result.ok(data)
 		if ISUtil.valid_event(data_json):
 			@warning_ignore("unsafe_call_argument")
@@ -414,7 +430,7 @@ func _apply_map_update(details: Dictionary, peer_id: int) -> Dictionary:
 func _binary_message(
 	peer_id: int, event: int, player_id: int, flags: int, details: PackedByteArray
 ) -> void:
-	if peer_id not in connected_peers:
+	if not connected_peers.has(peer_id):
 		return
 	if event == ISUtil.BinaryEvents.BRUSH_UPDATE:
 		var brush_data := ISUtil.decode_brush_update(details)
@@ -440,18 +456,25 @@ func _dispatch_overlay_update(update: Dictionary, peer_id: int) -> void:
 		ws_server.send_targeted_event(peer_id, "overlay_rejected")
 		return
 	var canonical := var_to_bytes(applied)
+	var compressed := canonical.compress(FileAccess.COMPRESSION_FASTLZ)
 	for id: int in room.players.keys():
-		_queue_map_event(room.players.getv(id).peer_id, ISUtil.BinaryEvents.OVERLAY_UPDATE, canonical)
+		_queue_map_event(
+			room.players.getv(id).peer_id,
+			ISUtil.BinaryEvents.OVERLAY_UPDATE,
+			compressed,
+			canonical.size()
+		)
 
 
 ## overwrites the uid with the real sender's player_id so receivers can't be spoofed
 func _broadcast_binary_to_others(sender_peer_id: int, event: int, details: PackedByteArray) -> void:
 	var should_compress := details.size() > 64
 	var sender_player_id := peer_player_id(sender_peer_id)
+	var packet := ISUtil._create_binary(event, sender_player_id, details, should_compress)
 	for player_id: int in room.players.keys():
 		var peer_id: int = room.players.getv(player_id).peer_id
 		if peer_id != sender_peer_id:
-			ws_server.send_targeted_binary(peer_id, event, details, should_compress, sender_player_id)
+			ws_server.send_raw_binary(peer_id, packet)
 
 
 func _ready() -> void:

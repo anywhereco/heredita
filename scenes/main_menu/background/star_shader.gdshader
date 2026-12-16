@@ -84,8 +84,6 @@ void sky() {
 
         float falloff = exp(-(dist * dist) / (snow_size * snow_size));
 
-        vec2 centered = rotate(grid_st - star_pos, TIME * star_rotate_speed);
-
         float star = falloff;
 
         float twinkle =

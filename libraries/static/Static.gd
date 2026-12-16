@@ -7,7 +7,7 @@ static var SERVER_URL := "wss://gameserver.heredita.net"
 ## May be empty
 static var S2S_KEY := ""
 
-const CHUNK_SIZE: int = 256
+const CHUNK_SIZE: int = 512
 const CHUNK_SIZE_FLOAT: float = float(CHUNK_SIZE)
 
 

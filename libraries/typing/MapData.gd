@@ -9,7 +9,7 @@ static var DEFAULT_CALENDAR := Calendar.new(12, 1984): # heh
 ## This should always be in RGBA8 format, since deserialize expects this to be the case
 var image: Image
 var map_last_painter := PackedInt32Array()
-var map_last_color := PackedColorArray()
+var map_last_color := PackedInt32Array()
 ## peer_id -> flattened pixel indices (y * map_width + x) that peer has written
 ## only populated on the server
 var map_player_pixels: Dictionary[int, PackedInt32Array] = {}
@@ -120,8 +120,7 @@ static func _bytes_to_image(fmt: String, buf: PackedByteArray) -> Result:
 static func deserialize(serialized: PackedByteArray, is_server: bool = false) -> MapData:
 	var md := MapData.new()
 	var package_version := serialized[0]
-	var s_data := serialized.duplicate()
-	s_data.remove_at(0)
+	var s_data := serialized.slice(1)
 	var map_data: Dictionary[String, Variant] = bytes_to_var(s_data)
 	if package_version >= 0:
 		var image_size: Vector2i = map_data["image_size"]
@@ -147,7 +146,6 @@ static func deserialize(serialized: PackedByteArray, is_server: bool = false) ->
 			md.map_last_painter.resize(image_size.x * image_size.y)
 			md.map_last_painter.fill(-2)
 			md.map_last_color.resize(image_size.x * image_size.y)
-			md.map_last_color.fill(Color.TRANSPARENT)
 			md.map_player_pixels = {}
 	if package_version >= 2: # Calendar
 		if map_data.has("calendar") and map_data["calendar"] is Dictionary:
@@ -346,38 +344,54 @@ func is_in_bounding_box(test_point: Vector2, min_corner: Vector2, max_corner: Ve
 func set_pixels_at_targeted(
 	positions: PackedVector2Array, color: Color, target: Color, offset: Vector2, peer: int
 ) -> void:
+	var max_x := image.get_width() - 1
+	var max_y := image.get_height() - 1
+	var ox := int(offset.x)
+	var oy := int(offset.y)
+	var player_pixels: PackedInt32Array = map_player_pixels.get(peer, PackedInt32Array())
+	var pixels_added := false
 	for pos in positions:
-		pos += offset
-		if not is_in_bounding_box(pos, Vector2.ZERO, image.get_size() - Vector2i(1, 1)):
+		var px := int(pos.x) + ox
+		var py := int(pos.y) + oy
+		if px < 0 or py < 0 or px > max_x or py > max_y:
 			continue
-		var img_color := image.get_pixelv(pos)
+		var img_color := image.get_pixel(px, py)
 		if (target.a == 0.0 and img_color.a == 0.0) or img_color.is_equal_approx(target):
-			var index := int(pos.y * map_width + pos.x)
+			var index := py * map_width + px
 			if map_last_painter[index] != peer:
-				map_last_color[index] = img_color
+				map_last_color[index] = img_color.to_rgba32()
 				map_last_painter[index] = peer
-			if not map_player_pixels.has(peer):
-				map_player_pixels[peer] = PackedInt32Array()
-			map_player_pixels[peer].append(index)
-			image.set_pixelv(Vector2i(pos), color)
+				player_pixels.append(index)
+				pixels_added = true
+			image.set_pixel(px, py, color)
+	if pixels_added:
+		map_player_pixels[peer] = player_pixels
 
 func set_pixels_at(
 	positions: PackedVector2Array, color: Color, offset: Vector2, peer: int
 ) -> void:
+	var max_x := image.get_width() - 1
+	var max_y := image.get_height() - 1
+	var ox := int(offset.x)
+	var oy := int(offset.y)
+	var player_pixels: PackedInt32Array = map_player_pixels.get(peer, PackedInt32Array())
+	var pixels_added := false
 	for pos in positions:
-		pos += offset
-		if not is_in_bounding_box(pos, Vector2.ZERO, image.get_size() - Vector2i(1, 1)):
+		var px := int(pos.x) + ox
+		var py := int(pos.y) + oy
+		if px < 0 or py < 0 or px > max_x or py > max_y:
 			continue
-		var img_color := image.get_pixelv(pos)
+		var img_color := image.get_pixel(px, py)
 		if img_color.a > 0:
-			var index := int(pos.y * map_width + pos.x)
+			var index := py * map_width + px
 			if map_last_painter[index] != peer:
-				map_last_color[index] = img_color
+				map_last_color[index] = img_color.to_rgba32()
 				map_last_painter[index] = peer
-			if not map_player_pixels.has(peer):
-				map_player_pixels[peer] = PackedInt32Array()
-			map_player_pixels[peer].append(index)
-			image.set_pixelv(Vector2i(pos), color)
+				player_pixels.append(index)
+				pixels_added = true
+			image.set_pixel(px, py, color)
+	if pixels_added:
+		map_player_pixels[peer] = player_pixels
 
 func set_pixels_at_maybe_targeted(
 	positions: PackedVector2Array, color: Color, target: Color, targeted: bool, offset: Vector2, peer: int

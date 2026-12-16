@@ -122,6 +122,14 @@ func send_targeted_chunk_data(peer_id: int, event: int, message: PackedByteArray
 	return await _peer_chunk_senders[peer_id].send(event, 0, message)
 
 
+func send_targeted_compressed_chunk_data(
+	peer_id: int, event: int, compressed_data: PackedByteArray, uncompressed_size: int
+) -> int:
+	return await _peer_chunk_senders[peer_id].send_compressed(
+		event, 0, compressed_data, uncompressed_size
+	)
+
+
 func send_targeted_binary(
 	peer_id: int, event: int, message: PackedByteArray, compress: bool = true, player_id: int = 0
 ) -> Error:

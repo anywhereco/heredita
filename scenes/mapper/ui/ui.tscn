@@ -143,6 +143,9 @@ shadow_offset = Vector2(0, 0)
 [node name="UI" type="CanvasLayer" unique_id=1177199395]
 script = ExtResource("1_em4te")
 
+[node name="BackBufferCopy" type="BackBufferCopy" parent="." unique_id=1928374655]
+copy_mode = 2
+
 [node name="MenubarContainer" type="VBoxContainer" parent="." unique_id=758960560]
 anchors_preset = 15
 anchor_right = 1.0
