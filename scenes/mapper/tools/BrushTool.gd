@@ -98,7 +98,7 @@ func _update_brush() -> void:
 	var mod: Color = paint_color.value * (Settings.getv("map_brightness") as float)
 	if paint_color.value.a == 0.0:
 		# Transparency has no visible color of its own; preview it using the water color.
-		mod = (Map._instance.water.material_override as BaseMaterial3D).albedo_color
+		mod = Map._instance.water.modulate
 	mod.a = 0.5
 	if not _can_paint(paint_color.value, target_color.value):
 		mod.a = 0.0

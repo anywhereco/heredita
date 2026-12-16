@@ -243,3 +243,5 @@ locale/translations=PackedStringArray("res://assets/localization/en.po", "res://
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+limits/opengl/max_lights_per_object.web=1
+limits/opengl/max_renderable_lights.web=1

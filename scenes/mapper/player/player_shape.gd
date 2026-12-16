@@ -24,14 +24,19 @@ func ghost(enable: bool) -> void:
 	if _ghost_tween != null and _ghost_tween.is_valid():
 		_ghost_tween.kill()
 	_ghost_tween = create_tween()
-	if enable:
-		(mesh as PrimitiveMesh).material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	else:
-		(mesh as PrimitiveMesh).material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	_ghost_tween.tween_property((mesh as PrimitiveMesh).material, "albedo_color:a", 0.2 if enable else 1.0, 0.5)
-	_ghost_tween.parallel().tween_property(
-		(mesh as PrimitiveMesh).material.next_pass, "albedo_color:a", 0.2 if enable else 1.0, 0.5
-	)
+	var mat := (mesh as PrimitiveMesh).material
+	var target_alpha := 0.2 if enable else 1.0
+	if mat is ShaderMaterial:
+		var color := (mat as ShaderMaterial).get_shader_parameter("albedo_color") as Color
+		color.a = target_alpha
+		_ghost_tween.tween_property(mat, "shader_parameter/albedo_color", color, 0.5)
+	elif mat is BaseMaterial3D:
+		(mat as BaseMaterial3D).transparency = (
+			BaseMaterial3D.TRANSPARENCY_ALPHA if enable else BaseMaterial3D.TRANSPARENCY_DISABLED
+		)
+		_ghost_tween.tween_property(mat, "albedo_color:a", target_alpha, 0.5)
+	if mat != null and mat.next_pass != null:
+		_ghost_tween.parallel().tween_property(mat.next_pass, "albedo_color:a", target_alpha, 0.5)
 
 
 func _process(delta: float) -> void:

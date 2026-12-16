@@ -767,6 +767,9 @@ msgstr "locd: Click text to delete it"
 msgid "mapper/text.edit.title"
 msgstr "locd: Edit selected text"
 
+msgid "mapper/text.edit.select"
+msgstr "locd: Select some text"
+
 msgid "mapper/overlay.load_global"
 msgstr "locd: Load global overlay"
 
