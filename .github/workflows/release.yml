@@ -85,9 +85,27 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           mkdir -p exports/web exports/linux exports/win dist
 
-          godot --headless --export-release "Web" exports/web/index.html
-          godot --headless --export-release "Linux" exports/linux/index.x86_64
-          godot --headless --export-release "Server (Windows)" exports/win/index.exe
+          export_preset() {
+            local preset="$1"
+            local output="$2"
+            set +e
+            godot --headless --export-release "$preset" "$output"
+            local status=$?
+            set -e
+            # Godot 4.7 headless can SIGABRT (134) during shutdown after savepack completes.
+            if [ "$status" -ne 0 ]; then
+              if [ "$status" -eq 134 ] && [ -s "$output" ]; then
+                echo "::warning::Godot exited with 134 on shutdown after producing $output; continuing."
+              else
+                echo "Export failed for $preset (exit $status)"
+                exit "$status"
+              fi
+            fi
+          }
+
+          export_preset "Web" "exports/web/index.html"
+          export_preset "Linux" "exports/linux/index.x86_64"
+          export_preset "Server (Windows)" "exports/win/index.exe"
 
           VERSION="${{ steps.version.outputs.version }}"
           tar -czf "dist/heredita-web-${VERSION}.tar.gz" -C exports/web .
