@@ -1,0 +1,242 @@
+name: Build, Release & Deploy
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version string (e.g. 0.5.5). Defaults to project.godot version if empty.'
+        required: false
+        type: string
+      deploy:
+        description: 'Deploy to production VPS after building'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  GODOT_VERSION: '4.7.1'
+  GODOT_RELEASE: 'stable'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Export Web, Linux & Windows
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION#v}"
+          else
+            VERSION=$(grep -oP 'config/version="\K[^"]+' project.godot)
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Building Heredita v${VERSION}"
+
+      - name: Sync version into project.godot
+        run: |
+          sed -i 's|^config/version=".*"|config/version="${{ steps.version.outputs.version }}"|' project.godot
+
+      - name: Cache Godot binary and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.${{ env.GODOT_RELEASE }}
+            ~/.local/bin/godot
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_RELEASE }}-linux-x86_64
+
+      - name: Install Godot and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.local/bin ~/.local/share/godot/export_templates
+
+          GODOT_BIN="Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_linux.x86_64"
+          curl -fSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/${GODOT_BIN}.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv "/tmp/godot/${GODOT_BIN}" ~/.local/bin/godot
+          chmod +x ~/.local/bin/godot
+          rm -rf /tmp/godot /tmp/godot.zip
+
+          TEMPLATES="Godot_v${GODOT_VERSION}-${GODOT_RELEASE}_export_templates.tpz"
+          curl -fSL -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_RELEASE}/${TEMPLATES}"
+          unzip -q /tmp/templates.tpz -d /tmp/templates
+          mv /tmp/templates/templates ~/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_RELEASE}
+          rm -rf /tmp/templates /tmp/templates.tpz
+
+      - name: Export Web, Linux, and Windows builds
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          mkdir -p exports/web exports/linux exports/win dist
+
+          godot --headless --export-release "Web" exports/web/index.html
+          godot --headless --export-release "Linux" exports/linux/index.x86_64
+          godot --headless --export-release "Server (Windows)" exports/win/index.exe
+
+          VERSION="${{ steps.version.outputs.version }}"
+          tar -czf "dist/heredita-web-${VERSION}.tar.gz" -C exports/web .
+          tar -czf "dist/heredita-linux-${VERSION}.tar.gz" -C exports/linux .
+          (cd exports/win && zip -qr "../../dist/heredita-windows-${VERSION}.zip" .)
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: heredita-dist-${{ steps.version.outputs.version }}
+          path: dist/
+          retention-days: 14
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: heredita-dist-${{ needs.build.outputs.version }}
+          path: dist/
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/*
+
+  deploy:
+    name: Deploy to Production VPS
+    needs: build
+    if: github.ref_type == 'tag' || inputs.deploy == true
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: heredita-dist-${{ needs.build.outputs.version }}
+          path: dist/
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: Upload release archives to VPS
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          scp -i ~/.ssh/id_deploy \
+            "dist/heredita-web-${VERSION}.tar.gz" \
+            "dist/heredita-linux-${VERSION}.tar.gz" \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/tmp/"
+
+      - name: Swap web client and restart game server
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" bash -s -- "$VERSION" <<'EOF'
+          set -euo pipefail
+          VERSION="$1"
+
+          # 1. Atomically swap the Web client served by the Python API server
+          rm -rf /heredita/app.new /heredita/app.prev
+          mkdir -p /heredita/app.new
+          tar -xzf "/tmp/heredita-web-${VERSION}.tar.gz" -C /heredita/app.new
+          if [ -d /heredita/app ]; then
+            mv /heredita/app /heredita/app.prev
+          fi
+          mv /heredita/app.new /heredita/app
+          rm -rf /heredita/app.prev
+
+          # 2. Update the Godot Linux headless game server
+          mkdir -p /heredita/gdserver.new
+          tar -xzf "/tmp/heredita-linux-${VERSION}.tar.gz" -C /heredita/gdserver.new
+          chmod +x /heredita/gdserver.new/index.x86_64
+
+          if systemctl list-unit-files | grep -q '^heredita-gdserver.service'; then
+            systemctl stop heredita-gdserver
+            rm -rf /heredita/gdserver.prev
+            [ -d /heredita/gdserver ] && mv /heredita/gdserver /heredita/gdserver.prev
+            mv /heredita/gdserver.new /heredita/gdserver
+            rm -rf /heredita/gdserver.prev
+            systemctl start heredita-gdserver
+          else
+            pkill -f '/heredita/gdserver/index.x86_64|./index.x86_64 --headless' || true
+            sleep 1
+            rm -rf /heredita/gdserver.prev
+            [ -d /heredita/gdserver ] && mv /heredita/gdserver /heredita/gdserver.prev
+            mv /heredita/gdserver.new /heredita/gdserver
+            rm -rf /heredita/gdserver.prev
+            cd /heredita/gdserver
+            nohup ./index.x86_64 --headless --verbose -- \
+              --server \
+              --server-port=443 \
+              --heredita-url=http://127.0.0.1:8000 \
+              --certificate-path=/etc/letsencrypt/live/gameserver.heredita.net/certificate.crt \
+              --private-key=/etc/letsencrypt/live/gameserver.heredita.net/private.key \
+              >/heredita/gdserver/server.log 2>&1 < /dev/null &
+          fi
+
+          rm -f "/tmp/heredita-web-${VERSION}.tar.gz" "/tmp/heredita-linux-${VERSION}.tar.gz"
+          echo "Deployed Heredita v${VERSION} successfully."
+          EOF
+
+  steam:
+    name: Deploy to Steam (default)
+    needs: build
+    if: github.ref_type == 'tag' || inputs.deploy == true
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: heredita-dist-${{ needs.build.outputs.version }}
+          path: dist/
+
+      - name: Stage Steam depots
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          mkdir -p steam/windows steam/linux
+
+          unzip -q "dist/heredita-windows-${VERSION}.zip" -d steam/windows
+          for f in steam/windows/index.*; do
+            [ -e "$f" ] && mv "$f" "${f/\/index./\/heredita.}"
+          done
+
+          tar -xzf "dist/heredita-linux-${VERSION}.tar.gz" -C steam/linux
+          for f in steam/linux/index.*; do
+            [ -e "$f" ] && mv "$f" "${f/\/index./\/heredita.}"
+          done
+          chmod +x steam/linux/heredita.x86_64
+
+      - name: Upload and set live on Steam
+        uses: game-ci/steam-deploy@v3
+        with:
+          username: ${{ secrets.STEAM_USERNAME }}
+          configVdf: ${{ secrets.STEAM_CONFIG_VDF }}
+          appId: 5183390
+          buildDescription: Heredita v${{ needs.build.outputs.version }}
+          rootPath: steam
+          depot1Path: windows
+          depot2Path: linux
+          releaseBranch: default
