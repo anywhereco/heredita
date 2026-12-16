@@ -218,7 +218,7 @@ jobs:
           EOF
 
   steam:
-    name: Deploy to Steam (default)
+    name: Upload to Steam
     needs: build
     if: github.ref_type == 'tag' || inputs.deploy == true
     runs-on: ubuntu-latest
@@ -247,7 +247,7 @@ jobs:
           done
           chmod +x steam/linux/heredita.x86_64
 
-      - name: Upload and set live on Steam
+      - name: Upload build to Steam
         uses: game-ci/steam-deploy@v3
         with:
           username: ${{ secrets.STEAM_USERNAME }}
@@ -257,4 +257,3 @@ jobs:
           rootPath: steam
           depot1Path: windows
           depot2Path: linux
-          releaseBranch: default
