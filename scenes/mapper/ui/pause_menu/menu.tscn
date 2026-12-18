@@ -7,6 +7,8 @@
 [ext_resource type="Script" uid="uid://0hayhtf85w6v" path="res://scenes/mapper/ui/pause_menu/settings_button.gd" id="5_c7mel"]
 [ext_resource type="Texture2D" uid="uid://d0yc4lb4yd1s" path="res://assets/icons/file-map.svg" id="5_e1isu"]
 [ext_resource type="Script" uid="uid://c71dg1pf5xgl3" path="res://scenes/mapper/ui/pause_menu/back_button.gd" id="7_0mayp"]
+[ext_resource type="Texture2D" uid="uid://djs6yg7hms2xm" path="res://assets/icons/chat-file.svg" id="9_logicon"]
+[ext_resource type="Script" uid="uid://bd3lc5cjvbrn6" path="res://scenes/mapper/ui/chat_save_log.gd" id="10_log"]
 
 [node name="PanelContainer" type="PanelContainer" unique_id=1812601549]
 anchors_preset = 8
@@ -42,6 +44,13 @@ theme_type_variation = &"ColoredButton"
 text = "mapper/pause.back"
 icon = ExtResource("5_e1isu")
 script = ExtResource("7_0mayp")
+
+[node name="ChatSaveLog" type="Button" parent="Menu" unique_id=962245197]
+layout_mode = 2
+theme_type_variation = &"ColoredButton"
+text = "mapper/chat.save_log"
+icon = ExtResource("9_logicon")
+script = ExtResource("10_log")
 
 [node name="SettingsButton" type="Button" parent="Menu" unique_id=1335039403]
 layout_mode = 2

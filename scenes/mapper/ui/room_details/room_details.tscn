@@ -1,0 +1,47 @@
+[gd_scene format=3 uid="uid://bauwcyqij1is0"]
+
+[ext_resource type="Script" uid="uid://c8d81onjjxi5a" path="res://scenes/mapper/ui/room_details/room_details.gd" id="1_details"]
+[ext_resource type="PackedScene" uid="uid://ceil5dpey57to" path="res://scenes/_shared/room_tags/room_tags.tscn" id="2_tags"]
+
+[node name="RoomDetails" type="VBoxContainer" unique_id=1921578550]
+custom_minimum_size = Vector2(320, 0)
+theme_override_constants/separation = 10
+script = ExtResource("1_details")
+
+[node name="Title" type="Label" parent="." unique_id=325108194]
+layout_mode = 2
+text = "mapper/room_details.title"
+horizontal_alignment = 1
+
+[node name="Name" type="LineEdit" parent="." unique_id=1671541556]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "roomcreate/name.placeholder"
+
+[node name="Description" type="TextEdit" parent="." unique_id=1818399196]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+placeholder_text = "roomcreate/description.placeholder"
+wrap_mode = 1
+
+[node name="Tags" parent="." unique_id=1877165408 instance=ExtResource("2_tags")]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="." unique_id=2043098944]
+layout_mode = 2
+
+[node name="Back" type="Button" parent="Buttons" unique_id=1832875462]
+unique_name_in_owner = true
+layout_mode = 2
+text = "roomcreate/back"
+
+[node name="Spacer" type="Control" parent="Buttons" unique_id=277391375]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Save" type="Button" parent="Buttons" unique_id=1243169594]
+unique_name_in_owner = true
+layout_mode = 2
+text = "mapper/room_details.save"

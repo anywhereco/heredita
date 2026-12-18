@@ -1,8 +1,11 @@
 extends Button
 
-@onready var chat: VBoxContainer = $"../../../Bottom/ChatSplit/RightItems/ChatPanel/ChatBox"
 
 func _pressed() -> void:
-	var chat_log: String = chat.messages_text_full
-	var buffer := chat_log.to_utf8_buffer()
-	FilePrompter.save(self, buffer, "chat_log.txt", "chat_log")
+	var ui := UIRoot._instance
+	var chat: Node = ui.find_child("ChatBox", true, false)
+	var buffer: PackedByteArray = (chat.messages_text_full as String).to_utf8_buffer()
+	ui.menu_button.pause_menu_open = false
+	Prompts.close_top_prompt()
+	# The dialog is parented to the UI, as this button goes away with the pause menu
+	FilePrompter.save(ui, buffer, "chat_log.txt", "chat_log")
