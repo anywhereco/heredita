@@ -3,10 +3,12 @@
 [ext_resource type="Script" uid="uid://pbhpujwitt4d" path="res://scenes/main_menu/pages/room_list/room/room_template.gd" id="1_e4a6s"]
 [ext_resource type="FontVariation" uid="uid://buqkj6hkhmhax" path="res://assets/font/_variants/proitalics450.tres" id="1_iyd2h"]
 [ext_resource type="FontVariation" uid="uid://dci33svbxkhv6" path="res://assets/font/_variants/pro650.tres" id="2_itdwe"]
+[ext_resource type="Texture2D" uid="uid://0sv4wgcmhedq" path="res://assets/icons/lock.svg" id="4_lock"]
 
-[sub_resource type="LabelSettings" id="LabelSettings_iyd2h"]
-font_size = 12
-font_color = Color(1, 1, 1, 0.7058824)
+[sub_resource type="LabelSettings" id="LabelSettings_e4a6s"]
+font = ExtResource("1_iyd2h")
+font_size = 15
+font_color = Color(1, 1, 1, 0.68235296)
 
 [sub_resource type="LabelSettings" id="LabelSettings_b23ly"]
 font = ExtResource("2_itdwe")
@@ -14,19 +16,12 @@ font_size = 12
 font_color = Color(0.35686275, 0.84313726, 0.47058824, 0.7058824)
 outline_color = Color(1, 1, 1, 0)
 
-[sub_resource type="StyleBoxLine" id="StyleBoxLine_iyd2h"]
-color = Color(1, 1, 1, 0.49411765)
-grow_begin = -3.0
-grow_end = -3.0
-vertical = true
-
-[sub_resource type="LabelSettings" id="LabelSettings_e4a6s"]
-font = ExtResource("1_iyd2h")
-font_size = 15
-font_color = Color(1, 1, 1, 0.68235296)
+[sub_resource type="LabelSettings" id="LabelSettings_iyd2h"]
+font_size = 12
+font_color = Color(1, 1, 1, 0.7058824)
 
 [node name="RoomTemplate" type="PanelContainer" unique_id=828545028]
-custom_minimum_size = Vector2(480, 44)
+custom_minimum_size = Vector2(480, 0)
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -37,52 +32,38 @@ grow_vertical = 2
 size_flags_horizontal = 3
 script = ExtResource("1_e4a6s")
 
-[node name="Elements" type="HBoxContainer" parent="." unique_id=781838426]
+[node name="Margin" type="MarginContainer" parent="." unique_id=427399141]
 layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 6
 
-[node name="Leftpad" type="Control" parent="Elements" unique_id=1659518598]
+[node name="Elements" type="HBoxContainer" parent="Margin" unique_id=781838426]
 layout_mode = 2
+theme_override_constants/separation = 12
 
-[node name="VBoxContainer" type="VBoxContainer" parent="Elements" unique_id=504306740]
+[node name="Info" type="VBoxContainer" parent="Margin/Elements" unique_id=504306740]
 layout_mode = 2
-alignment = 1
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 3
 
-[node name="Title" type="Label" parent="Elements/VBoxContainer" unique_id=52714346]
+[node name="Header" type="HBoxContainer" parent="Margin/Elements/Info" unique_id=932970194]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Margin/Elements/Info/Header" unique_id=52714346]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
-size_flags_vertical = 0
+theme_override_fonts/font = ExtResource("2_itdwe")
+theme_override_font_sizes/font_size = 18
 text = "Long title... abc def ghijkl"
 clip_text = true
 text_overrun_behavior = 3
 
-[node name="HBoxContainer" type="HBoxContainer" parent="Elements/VBoxContainer" unique_id=932970194]
-layout_mode = 2
-
-[node name="PlayerCount" type="Label" parent="Elements/VBoxContainer/HBoxContainer" unique_id=531101914]
+[node name="Description" type="Label" parent="Margin/Elements/Info/Header" unique_id=652001865]
 unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 4
-size_flags_stretch_ratio = 0.0
-text = "64/64"
-label_settings = SubResource("LabelSettings_iyd2h")
-
-[node name="FriendCount" type="Label" parent="Elements/VBoxContainer/HBoxContainer" unique_id=2020602165]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 4
-size_flags_stretch_ratio = 0.0
-text = "63 friends"
-label_settings = SubResource("LabelSettings_b23ly")
-
-[node name="Divider" type="Panel" parent="Elements" unique_id=2104712486]
-custom_minimum_size = Vector2(5, 0)
-layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxLine_iyd2h")
-
-[node name="Description" type="Label" parent="Elements" unique_id=652001865]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "Description... this one's a lot longer. WAAAAAGH"
@@ -90,11 +71,70 @@ label_settings = SubResource("LabelSettings_e4a6s")
 vertical_alignment = 1
 autowrap_mode = 3
 text_overrun_behavior = 3
+max_lines_visible = 2
 
-[node name="Join" type="Button" parent="Elements" unique_id=1189000609]
+[node name="FriendCount" type="Label" parent="Margin/Elements/Info/Header" unique_id=2020602165]
+unique_name_in_owner = true
+layout_mode = 2
+text = "63 friends"
+label_settings = SubResource("LabelSettings_b23ly")
+
+[node name="Year" type="Label" parent="Margin/Elements/Info/Header" unique_id=368263876]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 0.92)
+theme_override_fonts/font = ExtResource("2_itdwe")
+theme_override_font_sizes/font_size = 22
+text = "1984"
+
+[node name="Tags" type="HFlowContainer" parent="Margin/Elements/Info" unique_id=883767189]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 3
+
+[node name="Join" type="Button" parent="Margin/Elements" unique_id=1189000609]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 48)
+layout_mode = 2
+
+[node name="Text" type="VBoxContainer" parent="Margin/Elements/Join" unique_id=552568450]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = -2
+alignment = 1
+
+[node name="Top" type="HBoxContainer" parent="Margin/Elements/Join/Text" unique_id=187586555]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 5
+alignment = 1
+
+[node name="Lock" type="TextureRect" parent="Margin/Elements/Join/Text/Top" unique_id=2116722538]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(12, 12)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+texture = ExtResource("4_lock")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Action" type="Label" parent="Margin/Elements/Join/Text/Top" unique_id=271734104]
 unique_name_in_owner = true
 layout_mode = 2
 text = "roomlist/room.join"
 
-[node name="Rightpad" type="Control" parent="Elements" unique_id=1833040670]
+[node name="PlayerCount" type="Label" parent="Margin/Elements/Join/Text" unique_id=531101914]
+unique_name_in_owner = true
 layout_mode = 2
+text = "64/64"
+label_settings = SubResource("LabelSettings_iyd2h")
+horizontal_alignment = 1
