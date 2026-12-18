@@ -841,3 +841,51 @@ msgstr "locd: More details..."
 
 msgid "common/close"
 msgstr "locd: Close"
+
+msgid "roomcreate/tags"
+msgstr "locd: Tags"
+
+msgid "roomcreate/tags.custom.placeholder"
+msgstr "locd: Custom tags, comma separated"
+
+msgid "roomcreate/era.placeholder"
+msgstr "locd: Era override"
+
+msgid "roomcreate/era.auto"
+msgstr "locd: Era: %s (type to override)"
+
+msgid "roomlist/room.full"
+msgstr "locd: Full"
+
+msgid "roomlist/room.locked"
+msgstr "locd: Password protected"
+
+msgid "mapper/room_details.title"
+msgstr "locd: Room details"
+
+msgid "mapper/room_details.save"
+msgstr "locd: Save"
+
+msgid "roomlist/sort.default"
+msgstr "locd: Unsorted"
+
+msgid "roomlist/sort.players"
+msgstr "locd: Players"
+
+msgid "roomlist/sort.year"
+msgstr "locd: Year"
+
+msgid "roomlist/filter"
+msgstr "locd: Tags"
+
+msgid "roomlist/filter.other"
+msgstr "locd: Other tags or eras, comma separated"
+
+msgid "roomlist/loading.nomatch"
+msgstr "locd: No rooms match these tags."
+
+msgid "roomlist/sort.descending"
+msgstr "locd: High first"
+
+msgid "roomlist/sort.ascending"
+msgstr "locd: Low first"

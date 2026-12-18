@@ -841,3 +841,51 @@ msgstr "More details..."
 
 msgid "common/close"
 msgstr "Close"
+
+msgid "roomcreate/tags"
+msgstr "Tags"
+
+msgid "roomcreate/tags.custom.placeholder"
+msgstr "Custom tags, comma separated"
+
+msgid "roomcreate/era.placeholder"
+msgstr "Era override"
+
+msgid "roomcreate/era.auto"
+msgstr "Era: %s (type to override)"
+
+msgid "roomlist/room.full"
+msgstr "Full"
+
+msgid "roomlist/room.locked"
+msgstr "Password protected"
+
+msgid "mapper/room_details.title"
+msgstr "Room details"
+
+msgid "mapper/room_details.save"
+msgstr "Save"
+
+msgid "roomlist/sort.default"
+msgstr "Unsorted"
+
+msgid "roomlist/sort.players"
+msgstr "Players"
+
+msgid "roomlist/sort.year"
+msgstr "Year"
+
+msgid "roomlist/filter"
+msgstr "Tags"
+
+msgid "roomlist/filter.other"
+msgstr "Other tags or eras, comma separated"
+
+msgid "roomlist/loading.nomatch"
+msgstr "No rooms match these tags."
+
+msgid "roomlist/sort.descending"
+msgstr "High first"
+
+msgid "roomlist/sort.ascending"
+msgstr "Low first"
