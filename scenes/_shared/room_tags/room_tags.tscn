@@ -1,0 +1,37 @@
+[gd_scene format=3 uid="uid://ceil5dpey57to"]
+
+[ext_resource type="Script" uid="uid://33occy2n834h" path="res://scenes/_shared/room_tags/room_tags.gd" id="1_tags"]
+
+[node name="RoomTags" type="VBoxContainer" unique_id=1176105526]
+theme_override_constants/separation = 10
+script = ExtResource("1_tags")
+
+[node name="Era" type="LineEdit" parent="." unique_id=1899737427]
+layout_mode = 2
+placeholder_text = "roomcreate/era.placeholder"
+max_length = 48
+
+[node name="TagsButton" type="Button" parent="." unique_id=302277905]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "roomcreate/tags"
+
+[node name="TagsPopup" type="PopupPanel" parent="." unique_id=791167087]
+
+[node name="Content" type="VBoxContainer" parent="TagsPopup" unique_id=427570542]
+custom_minimum_size = Vector2(280, 0)
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 284.0
+offset_bottom = 96.0
+theme_override_constants/separation = 8
+
+[node name="DefaultTags" type="HFlowContainer" parent="TagsPopup/Content" unique_id=864252328]
+layout_mode = 2
+
+[node name="CustomTags" type="LineEdit" parent="TagsPopup/Content" unique_id=1216204269]
+layout_mode = 2
+placeholder_text = "roomcreate/tags.custom.placeholder"
+
+[node name="CustomPreview" type="HFlowContainer" parent="TagsPopup/Content" unique_id=298515384]
+layout_mode = 2
