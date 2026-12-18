@@ -16,9 +16,13 @@ func change_map_data(_map: ReactiveMapData) -> void:
 
 
 func _ready() -> void:
+	roomname.max_length = Room.MAX_NAME_LENGTH
 	roomname.text = tr("roomcreate/name")
 	map.value_changed.connect(change_map_data)
 	change_map_data(map)
+	var tag_picker: RoomTagPicker = %Tags
+	_suggest_era(map)
+	map.value_changed.connect(_suggest_era)
 	%ChangeMap.pressed.connect(change_map)
 	%Create.pressed.connect(create_room)
 	@warning_ignore("unsafe_call_argument")
@@ -28,6 +32,13 @@ func _ready() -> void:
 	var wrap := find_child("WrapValue", true, false)
 	if wrap != null:
 		wrap.setup(map)
+
+
+## The default calendar's year wasn't picked by anyone, so don't name an era for it
+func _suggest_era(new_map: ReactiveMapData) -> void:
+	var year := new_map.value.calendar.year
+	var tag_picker: RoomTagPicker = %Tags
+	tag_picker.set_year(null if year == MapData.DEFAULT_CALENDAR.year else year)
 
 
 func change_map() -> void:
@@ -51,6 +62,10 @@ func create_room() -> void:
 	create_dict["description"] = %Description.text
 	create_dict["password"] = %Password.text
 	create_dict["player_cap"] = %PlayerCap.value
+	var tag_picker: RoomTagPicker = %Tags
+	create_dict["tags"] = tag_picker.selected_tags()
+	create_dict["custom_tags"] = tag_picker.custom_tags()
+	create_dict["era_override"] = tag_picker.era_override()
 	var map_object := map.value
 	var prompt := Prompts.get_prompt_in(self)
 	if prompt != null:

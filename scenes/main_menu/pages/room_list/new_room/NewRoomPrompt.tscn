@@ -7,6 +7,7 @@
 [ext_resource type="Script" uid="uid://ba5en04q703k5" path="res://libraries/ui/TextDisplayButton.gd" id="3_t4kyh"]
 [ext_resource type="Script" uid="uid://d0mmgk3mhkoqq" path="res://scenes/main_menu/pages/room_list/new_room/nrp_ppuslider.gd" id="4_m4wmb"]
 [ext_resource type="Script" uid="uid://dkgabou6sil7j" path="res://scenes/main_menu/pages/room_list/new_room/nrp_wrapboxes.gd" id="6_yej4r"]
+[ext_resource type="PackedScene" uid="uid://ceil5dpey57to" path="res://scenes/_shared/room_tags/room_tags.tscn" id="7_tags"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_fgy55"]
 font = ExtResource("1_5vjh0")
@@ -113,9 +114,10 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-min_value = 4.0
+min_value = 1.0
 max_value = 20.0
 value = 20.0
+rounded = true
 
 [node name="PPUBox" type="VBoxContainer" parent="HBoxContainer/MainPrompt" unique_id=834522314]
 layout_mode = 2
@@ -125,6 +127,10 @@ alignment = 1
 [node name="HBoxContainer" type="HBoxContainer" parent="HBoxContainer/MainPrompt/PPUBox" unique_id=1133822952]
 layout_mode = 2
 alignment = 1
+
+[node name="Tags" parent="HBoxContainer/MainPrompt" unique_id=392209745 instance=ExtResource("7_tags")]
+unique_name_in_owner = true
+layout_mode = 2
 
 [node name="Spacer" type="Control" parent="HBoxContainer/MainPrompt" unique_id=417460217]
 layout_mode = 2

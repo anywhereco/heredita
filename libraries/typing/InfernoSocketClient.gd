@@ -303,12 +303,15 @@ func _poll_string(message: Dictionary) -> void:
 				loading_status_updated.emit({"message": tr("network/status.handshake_complete")})
 				room = Room.new()
 				State.room = room
-				room.name = message.get("details").get("name")
-				room.description = message.get("details").get("description")
+				room.apply_details(message.get("details") as Dictionary)
 				room.players = ReactiveDictionary.new(
 					convert_players(message.get("details").get("players") as Dictionary)
 				)
 				handshake_complete.emit()
+				return
+			"room_details":
+				if room and message.get("details") is Dictionary:
+					room.apply_details(message.get("details") as Dictionary)
 				return
 			"_is2_player_join":
 				@warning_ignore("unsafe_call_argument")

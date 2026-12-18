@@ -208,7 +208,7 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 	ws_server.send_targeted_event(
 		peer_id,
 		"_is2_handshake_complete",
-		{"name": room.name, "description": room.description, "players": room.player_info()}
+		room.details().merged({"players": room.player_info()})
 	)
 	send_event("_is2_player_join", {"player_id": player_id, "details": player.get_info()})
 
@@ -291,6 +291,14 @@ func parse_event(data: Dictionary, peer_id: int) -> bool:
 					"result": Dice.roll(data["details"]["settings"] as Dictionary).to_data()
 				}
 			)
+			return false
+		"room_details":
+			if (
+				data.get("details") is Dictionary
+				and room.players.getv(peer_player_id(peer_id)).privileged()
+			):
+				room.apply_details(data["details"] as Dictionary)
+				send_event("room_details", room.details())
 			return false
 		"calendar_sync":
 			if room.players.getv(peer_player_id(peer_id)).privileged():

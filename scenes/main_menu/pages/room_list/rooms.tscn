@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://dmr78u6gtdkfg" path="res://scenes/main_menu/pages/room_list/new_room/instantiate_room.gd" id="7_myu5w"]
 [ext_resource type="FontVariation" uid="uid://hwc3xdnlf3ke" path="res://assets/font/_variants/pro450.tres" id="8_iouc7"]
 [ext_resource type="Script" uid="uid://dyad1l4xw802a" path="res://scenes/main_menu/pages/landing/ver.gd" id="9_kpbv2"]
+[ext_resource type="Script" uid="uid://bcoljgjqpep4x" path="res://scenes/main_menu/pages/room_list/room_filters.gd" id="10_filters"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3knor"]
 content_margin_left = 4.0
@@ -87,6 +88,11 @@ script = ExtResource("4_vv0m7")
 [node name="Control2" type="Control" parent="Rooms/ButtonRow" unique_id=482988999]
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="Filters" type="HBoxContainer" parent="Rooms/ButtonRow" unique_id=1849973038]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("10_filters")
 
 [node name="Reload" type="Button" parent="Rooms/ButtonRow" unique_id=1031342219]
 layout_mode = 2

@@ -4,15 +4,18 @@ extends VBoxContainer
 const MAPPER_3D_PATH := "res://scenes/mapper/mapper3d.tscn"
 const GAME_LOADING := preload("res://scenes/main_menu/pages/room_list/game_loading.tscn")
 const PASSWORD_PROMPT := preload("res://libraries/ui/infernosocket/PasswordPrompt.tscn")
+const REFRESH_SECONDS := 30.0
 
 @onready var loading_placeholder: CenterContainer = $LoadingPlaceholder
 @onready var loading_placeholder_label: Label = $LoadingPlaceholder/Label
 @onready var create: HBoxContainer = $Create
+@onready var filters: RoomFilters = %Filters
 var loading_placeholder_text: String
 
 static var _instance: RoomHandler
 
 var _game_loading := false
+var _list_request := 0  # so that only the newest room list request gets shown
 var _mapper_load_started := false
 var _game_load_finishing := false
 var _game_load_detail := ""
@@ -31,7 +34,14 @@ var _mapper_ready := false
 func _ready() -> void:
 	_instance = self
 	loading_placeholder_text = loading_placeholder_label.text
+	filters.changed.connect(_load_rooms.bind(true, false))
+	filters.descriptions_loaded.connect(_apply_tag_descriptions)
 	_load_rooms()
+	var refresh := Timer.new()
+	refresh.wait_time = REFRESH_SECONDS
+	refresh.autostart = true
+	refresh.timeout.connect(_load_rooms.bind(true, true))
+	add_child(refresh, false, Node.INTERNAL_MODE_FRONT)
 
 
 func _process(delta: float) -> void:
@@ -39,32 +49,72 @@ func _process(delta: float) -> void:
 		_update_game_loading(delta)
 
 
-func _load_rooms() -> void:
+## A quiet load keeps the current list on screen until the new one has arrived
+func _load_rooms(quiet: bool = false, keep_on_error: bool = false) -> void:
 	if _game_loading:
 		return
-	loading_placeholder.show()
-	loading_placeholder_label.text = loading_placeholder_text
+	_list_request += 1
+	var request := _list_request
+	if not quiet:
+		_clear_rooms()
+		loading_placeholder_label.text = loading_placeholder_text
+		loading_placeholder.show()
 
-	var children := get_children()
-	for i in range(0, children.size() - 2):  # Exclude the last two since they're a loading indicator and the creation buttons
-		var child_to_delete := children[i]
-		child_to_delete.queue_free()
-	
-	var rooms := await HTTP.request(Statics.HEREDITA_URL, "rooms", HTTPClient.METHOD_GET, State.user.token)
-	# TODO error check!!
-	if rooms.is_err():
-		match rooms.err_code():
-			HTTP.HTTPResult.FAILED_REQUEST:
-				loading_placeholder_label.text = tr("roomlist/loading.failed")
-				return
-	elif rooms.val().is_empty():
-		loading_placeholder_label.text = tr("roomlist/loading.empty")
+	var rooms := await HTTP.request(
+		Statics.HEREDITA_URL, "rooms", HTTPClient.METHOD_GET, State.user.token, filters.query()
+	)
+	if not is_inside_tree() or request != _list_request or _game_loading:
+		return
+	# Error responses (e.g. rate limiting) are dictionaries too, but their values aren't rooms
+	if (
+		rooms.is_err()
+		or rooms.val() is not Dictionary
+		or not rooms.val().values().all(func(room: Variant) -> bool: return room is Dictionary)
+	):
+		if not keep_on_error:
+			_clear_rooms()
+			loading_placeholder_label.text = tr("roomlist/loading.failed")
+			loading_placeholder.show()
+		return
+	_clear_rooms()
+	if rooms.val().is_empty():
+		var empty_key := "roomlist/loading.nomatch" if filters.is_filtering() else "roomlist/loading.empty"
+		loading_placeholder_label.text = tr(empty_key)
+		loading_placeholder.show()
 		return
 	for room_id: String in rooms.val():
 		var room: Dictionary = rooms.val()[room_id]
 		var friends: Array[Player]
-		for friend: Dictionary in room.get("friends", []):
-			friends.append(Player.from_info(friend))
+		var friends_raw: Variant = room.get("friends")
+		if friends_raw is Array:
+			for friend: Variant in friends_raw:
+				if friend is Dictionary:
+					friends.append(Player.from_info(friend as Dictionary))
+		var chips: Array[TagChip] = []
+		var era_raw: Variant = room.get("era")
+		if era_raw is String and not (era_raw as String).is_empty():
+			chips.append(TagChip.of(era_raw as String, TagChip.Kind.ERA))
+		var year := ""
+		var year_raw: Variant = room.get("year")
+		if year_raw is float:
+			year = Calendar.format_year(int(year_raw as float))
+		elif year_raw is int:
+			year = Calendar.format_year(year_raw as int)
+		var tags_raw: Variant = room.get("tags")
+		if tags_raw is Array:
+			for tag: Variant in tags_raw:
+				if tag is String:
+					var tag_str := tag as String
+					chips.append(
+						TagChip.of(
+							tag_str, TagChip.Kind.DEFAULT, false, filters.tag_description(tag_str)
+						)
+					)
+		var custom_raw: Variant = room.get("custom_tags")
+		if custom_raw is Array:
+			for tag: Variant in custom_raw:
+				if tag is String:
+					chips.append(TagChip.of(tag as String, TagChip.Kind.CUSTOM))
 		add_child(
 			RoomTemplate.of(
 				self,
@@ -73,12 +123,30 @@ func _load_rooms() -> void:
 				room["description"] as String,
 				room["player_count"] as int,
 				room["player_limit"] as int,
-				friends
+				room.get("password_protected", false) as bool,
+				year,
+				friends,
+				chips
 			)
 		)
 	move_child(loading_placeholder, -1)
 	move_child(create, -1)
 	loading_placeholder.hide()
+
+
+func _apply_tag_descriptions() -> void:
+	for child: Node in get_children():
+		if child is RoomTemplate and child.is_node_ready():
+			for chip: Node in child.tag_list.get_children():
+				if chip is TagChip and chip.kind == TagChip.Kind.DEFAULT:
+					chip.set_description(filters.tag_description(chip.text))
+
+
+func _clear_rooms() -> void:
+	for child: Node in get_children():
+		if child is RoomTemplate:
+			remove_child(child)
+			child.queue_free()
 
 
 func _request_mapper_threaded_load() -> Error:

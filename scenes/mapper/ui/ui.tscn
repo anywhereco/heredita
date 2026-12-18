@@ -29,11 +29,10 @@
 [ext_resource type="Script" uid="uid://b7ubdvwh8kpkq" path="res://scenes/mapper/ui/player_list/player_list.gd" id="16_i44o3"]
 [ext_resource type="Script" uid="uid://dhpdfhubeju8m" path="res://scenes/mapper/ui/change_name_button.gd" id="16_v8jk4"]
 [ext_resource type="Script" uid="uid://db4sp2bv2gtaq" path="res://scenes/mapper/ui/mod_tools_button.gd" id="16_xvqbn"]
+[ext_resource type="Texture2D" uid="uid://c5egn2af8vil5" path="res://assets/icons/topbar/room-configuration.svg" id="18_17bel"]
 [ext_resource type="Script" uid="uid://j2x0souh6d7c" path="res://libraries/ui/PinnedScrollContainer.gd" id="18_v8jk4"]
 [ext_resource type="Texture2D" uid="uid://chvgaply4i4bc" path="res://assets/icons/topbar/theaterfaces.svg" id="19_3obms"]
-[ext_resource type="Texture2D" uid="uid://djs6yg7hms2xm" path="res://assets/icons/chat-file.svg" id="22_d3sgq"]
 [ext_resource type="Script" uid="uid://dym08n4klnka1" path="res://scenes/mapper/ui/chat_text_box.gd" id="23_3obms"]
-[ext_resource type="Script" uid="uid://bd3lc5cjvbrn6" path="res://scenes/mapper/ui/chat_save_log.gd" id="23_17bel"]
 [ext_resource type="Texture2D" uid="uid://c4yv3vyc3cf5u" path="res://assets/icons/tools/dice.svg" id="25_5g5qp"]
 [ext_resource type="Texture2D" uid="uid://0fs4gs4hvf7w" path="res://assets/icons/tools/markings.svg" id="25_v8jk4"]
 [ext_resource type="Script" uid="uid://b2582bma1womo" path="res://scenes/mapper/ui/toolui/dice.gd" id="33_m62g0"]
@@ -41,6 +40,7 @@
 [ext_resource type="Script" uid="uid://cf0q0aplu0by6" path="res://scenes/mapper/ui/toolui/marking.gd" id="35_marking"]
 [ext_resource type="PackedScene" uid="uid://mr0ixo8hecdn" path="res://scenes/mapper/ui/toolui/tools/map_text.tscn" id="36_text_ui"]
 [ext_resource type="Texture2D" uid="uid://coycuyasgn8bd" path="res://assets/icons/tools/text.svg" id="37_text_icon"]
+[ext_resource type="Script" uid="uid://dfgioemdswip1" path="res://scenes/mapper/ui/room_details/room_details_button.gd" id="40_room"]
 
 [sub_resource type="LabelSettings" id="LabelSettings_c8yws"]
 
@@ -290,15 +290,15 @@ icon = ExtResource("19_3obms")
 flat = true
 script = ExtResource("16_v8jk4")
 
-[node name="ChatSaveLog" type="Button" parent="MenubarContainer/Menubar/HBoxContainer2" unique_id=696502432]
+[node name="RoomDetails" type="Button" parent="MenubarContainer/Menubar/HBoxContainer2" unique_id=1155684227]
 layout_mode = 2
 size_flags_vertical = 0
 theme_override_constants/icon_max_width = 18
 theme_override_font_sizes/font_size = 15
-text = "mapper/chat.save_log"
-icon = ExtResource("22_d3sgq")
+text = "mapper/room_details.title"
+icon = ExtResource("18_17bel")
 flat = true
-script = ExtResource("23_17bel")
+script = ExtResource("40_room")
 
 [node name="SideSpacer2" type="Control" parent="MenubarContainer/Menubar/HBoxContainer2" unique_id=1382616942]
 custom_minimum_size = Vector2(5, 0)
