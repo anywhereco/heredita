@@ -46,12 +46,9 @@ func create_room(data: Dictionary = {}, map_data: PackedByteArray = PackedByteAr
 	var id := new_room_id()
 	var room := Room.new()
 	room.map = MapData.deserialize(map_data, true)
+	room.apply_details(data)
 	for key: String in data:
-		if key == "name":
-			room.name = data[key]
-		elif key == "description":
-			room.description = data[key]
-		elif key == "password":
+		if key == "password":
 			room.password = data[key]
 		elif key == "player_cap":
 			room.player_limit = data[key]

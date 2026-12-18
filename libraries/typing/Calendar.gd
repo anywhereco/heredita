@@ -258,10 +258,15 @@ func date_string() -> String:
 
 
 func year_string() -> String:
+	return format_year(year)
+
+
+@warning_ignore("shadowed_variable")
+static func format_year(year: int) -> String:
 	if year < 0:
-		return tr("calendar/year.bc") % -year
+		return TranslationServer.translate("calendar/year.bc") % -year
 	elif year < 1500:
-		return tr("calendar/year.ad") % year
+		return TranslationServer.translate("calendar/year.ad") % year
 	return str(year)
 
 
