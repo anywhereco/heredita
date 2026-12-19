@@ -17,6 +17,7 @@ static func save(root: Node, buffer: PackedByteArray, default_filename: String, 
 			print(default_locations[type])
 			file_dialog.current_dir = default_locations[type]
 			print(file_dialog.current_dir)
+		file_dialog.current_file = default_filename
 		file_dialog.file_selected.connect(_on_save_file_selected.bind(buffer, type))
 		root.add_child(file_dialog, false, root.INTERNAL_MODE_BACK)
 		file_dialog.popup_centered(file_dialog.min_size)
@@ -35,7 +36,10 @@ static func load_file(root: Node, filter: PackedStringArray, filter_web: PackedS
 		web_file_dialog.register()
 		web_file_dialog.show()
 		var handle: HTML5FileHandle = await web_file_dialog.file_selected
-		return { buffer = await handle.as_buffer(), extension = convert_mime(handle.mime_type), filename = handle.name }
+		var ext := handle.name.get_extension().to_lower()
+		if ext.is_empty():
+			ext = convert_mime(handle.mime_type)
+		return { buffer = await handle.as_buffer(), extension = ext, filename = handle.name }
 	else:
 		var file_dialog := FileDialog.new()
 		file_dialog.use_native_dialog = true

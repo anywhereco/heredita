@@ -16,12 +16,12 @@ static var SVG_NO_MAP_FILTER := PackedStringArray(
 )
 static var NO_SVG_MAP_FILTER := PackedStringArray(
 	[
-		"*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.map;Image and Map Files;image/png,image/jpeg,image/webp,image/bmp,application/heredita-map"
+		"*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.hmp,*.map;Image and Map Files;image/png,image/jpeg,image/webp,image/bmp,application/zip,application/heredita-map"
 	]
 )
 static var SVG_MAP_FILTER := PackedStringArray(
 	[
-		"*.png,*.jpg,*.jpeg,*.svg,*.webp,*.bmp,*.map;Image and Map Files;image/png,image/jpeg,image/svg+xml,image/webp,image/bmp,application/heredita-map"
+		"*.png,*.jpg,*.jpeg,*.svg,*.webp,*.bmp,*.hmp,*.map;Image and Map Files;image/png,image/jpeg,image/svg+xml,image/webp,image/bmp,application/zip,application/heredita-map"
 	]
 )
 static var NO_SVG_NO_MAP_FILTER_WEB := PackedStringArray(
@@ -31,10 +31,10 @@ static var SVG_NO_MAP_FILTER_WEB := PackedStringArray(
 	[".png,.jpg,.jpeg,.svg,.webp,.bmp"]
 )
 static var NO_SVG_MAP_FILTER_WEB := PackedStringArray(
-	[".png,.jpg,.jpeg,.webp,.bmp,.map"]
+	[".png,.jpg,.jpeg,.webp,.bmp,.hmp,.map"]
 )
 static var SVG_MAP_FILTER_WEB := PackedStringArray(
-	[".png,.jpg,.jpeg,.svg,.webp,.bmp,.map"]
+	[".png,.jpg,.jpeg,.svg,.webp,.bmp,.hmp,.map"]
 )
 
 var image := ReactiveImage.new(null)
@@ -188,6 +188,10 @@ func _err(code: PickedImageError) -> void:
 			msg = "Invalid file format."
 		PickedImageError.IMAGE_TOO_LARGE:
 			msg = "This image is too large!\nThe maximum size is %s." % _get_friendly_pixel_size()
+	_err_text(msg)
+
+
+func _err_text(msg: String) -> void:
 	error.text = msg
 	if error_tween:
 		error_tween.kill()
@@ -248,9 +252,9 @@ func _bytes_to_image(fmt: String, buf: PackedByteArray) -> Result:
 				_image.load_svg_from_buffer(buf)
 			else:
 				return Result.err(PickedImageError.SVG_NOT_ACCEPTED)
-		"map":
+		"hmp", "map":
 			if allow_maps: #only get the image from the map here
-				var result := MapData.read_from_buffer(buf)
+				var result := MapFileIO.load_from_buffer(buf, fmt)
 				if result.is_ok():
 					_image = result.val().image
 			else:
