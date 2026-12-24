@@ -127,7 +127,10 @@ func submit_password(password: String) -> void:
 func send_binary(
 	event: int, target: int, message: PackedByteArray = PackedByteArray(), compress: bool = true
 ) -> int:
-	return socket.send(ISUtil._create_binary(event, target, message, compress))
+	var err := socket.send(ISUtil._create_binary(event, target, message, compress))
+	if err != OK:
+		push_warning("send_binary failed for event %d: %s" % [event, error_string(err)])
+	return err
 
 
 func get_message_raw() -> Variant:

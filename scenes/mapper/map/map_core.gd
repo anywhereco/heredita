@@ -208,7 +208,7 @@ func set_pixels_at_map_pos_targeted(
 	positions: PackedVector2Array, color: Color, target: Color, targeted: bool = true
 ) -> void:
 	set_pixels_at_maybe_targeted(
-		positions, color, target, targeted, Vector2(Vector2i(map_pos.value))
+		positions, color, target, targeted, Vector2(Vector2i(map_pos.value.floor()))
 	)
 
 
