@@ -100,15 +100,15 @@ static func encode_brush_update(
 	bytes.encode_float(0, pos.x)
 	bytes.encode_float(4, pos.y)
 	bytes.encode_u8(8, size)
-	bytes.encode_u8(9, int(paint_color.r * 255))
-	bytes.encode_u8(10, int(paint_color.g * 255))
-	bytes.encode_u8(11, int(paint_color.b * 255))
-	bytes.encode_u8(12, int(target_color.r * 255))
-	bytes.encode_u8(13, int(target_color.g * 255))
-	bytes.encode_u8(14, int(target_color.b * 255))
+	bytes.encode_u8(9, clampi(paint_color.r8, 0, 255))
+	bytes.encode_u8(10, clampi(paint_color.g8, 0, 255))
+	bytes.encode_u8(11, clampi(paint_color.b8, 0, 255))
+	bytes.encode_u8(12, clampi(target_color.r8, 0, 255))
+	bytes.encode_u8(13, clampi(target_color.g8, 0, 255))
+	bytes.encode_u8(14, clampi(target_color.b8, 0, 255))
 	bytes.encode_u8(15, 1 if targeted else 0)
-	bytes.encode_u8(16, int(paint_color.a * 255))
-	bytes.encode_u8(17, int(target_color.a * 255))
+	bytes.encode_u8(16, clampi(paint_color.a8, 0, 255))
+	bytes.encode_u8(17, clampi(target_color.a8, 0, 255))
 	return bytes
 
 
