@@ -1,5 +1,5 @@
 class_name PlayerMovement
-extends CharacterBody3D
+extends Node3D
 
 static var _local_inst: PlayerMovement
 
@@ -29,9 +29,15 @@ var left: bool = false
 var right: bool = false
 
 var camera_rotation: float = 0.0
+var velocity: Vector3 = Vector3.ZERO
+var _on_floor: bool = true
 var was_on_floor_last_frame: bool = false
 var using_rp_name: bool = false
 var typing: bool = false
+
+
+func is_on_floor() -> bool:
+	return _on_floor
 
 
 func _ready() -> void:
@@ -137,7 +143,7 @@ func _physics_process(delta: float) -> void:
 			jump = true
 		# Add the gravity.
 		if not is_on_floor():
-			velocity += get_gravity() * delta
+			velocity.y -= 9.8 * delta
 
 		# Handle jump.
 		if (jump_new and is_on_floor()) or (jump and is_on_floor() and not was_on_floor_last_frame):
@@ -167,7 +173,15 @@ func _physics_process(delta: float) -> void:
 				if local:
 					camera_pivot.move_with(old_position, position)
 
-		move_and_slide()
+		was_on_floor_last_frame = _on_floor
+		position += velocity * delta
+		if position.y <= 0.0:
+			position.y = 0.0
+			if velocity.y < 0.0:
+				velocity.y = 0.0
+			_on_floor = true
+		else:
+			_on_floor = false
 		if local:
 			var old_frame_data := frame_data
 			frame_data = {
