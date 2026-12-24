@@ -4,6 +4,7 @@ const BUFFER_SIZE_KB: int = 2048
 const LARGE_PACKET_BUDGET: int = (BUFFER_SIZE_KB * 1024) - 65536
 const MAX_CHANNELS: int = 2
 const PACKETS_PER_CHANNEL: int = 4
+const COMPRESSION_MODE := FileAccess.COMPRESSION_ZSTD
 
 enum BinaryFlags {
 	NONE = 0,
@@ -199,7 +200,7 @@ static func _parse_binary(message: PackedByteArray) -> Dictionary:
 	if test_flags(flags, BinaryFlags.COMPRESSED):
 		var compression_size := message.decode_u32(offset)
 		offset += 4
-		data = data.decompress(compression_size, FileAccess.COMPRESSION_FASTLZ)
+		data = data.decompress(compression_size, COMPRESSION_MODE)
 	return {"event": event, "uid": uid, "flags": flags, "data": data}
 
 
@@ -218,7 +219,7 @@ static func _create_binary(
 		@warning_ignore("int_as_enum_without_cast")
 		flags = ISUtil.BinaryFlags.COMPRESSED
 		compression_size = len(message)
-		message = message.compress(FileAccess.COMPRESSION_FASTLZ)
+		message = message.compress(COMPRESSION_MODE)
 	var bytes := PackedByteArray()
 	bytes.resize(size)
 	bytes.encode_u8(0, flags)
@@ -276,7 +277,7 @@ class ChunkSender:
 
 	func send(event: int, target: int, message: PackedByteArray) -> Error:
 		return await send_compressed(
-			event, target, message.compress(FileAccess.COMPRESSION_FASTLZ), message.size()
+			event, target, message.compress(COMPRESSION_MODE), message.size()
 		)
 
 	func send_compressed(
@@ -354,7 +355,7 @@ class ChunkReceiver:
 			chunk_received.emit(chunk_id)
 			if flags & BinaryFlags.CHUNK_PART_LAST:
 				var decompressed := messages[channel].decompress(
-					message_uncompressed_sizes[channel], FileAccess.COMPRESSION_FASTLZ
+					message_uncompressed_sizes[channel], COMPRESSION_MODE
 				)
 				chunked_message.emit(
 					message_events[channel], message_targets[channel], decompressed

@@ -62,7 +62,7 @@ func send_binary_event(event: int, details: PackedByteArray) -> Error:
 	if player_ids.is_empty():
 		return OK
 	if event in [ISUtil.BinaryEvents.SYNC_MAP, ISUtil.BinaryEvents.FORCE_RESYNC_MAP]:
-		var compressed := details.compress(FileAccess.COMPRESSION_FASTLZ)
+		var compressed := details.compress(ISUtil.COMPRESSION_MODE)
 		for player_id: int in player_ids:
 			_queue_map_event(room.players.getv(player_id).peer_id, event, compressed, details.size())
 		return OK
@@ -80,7 +80,7 @@ func _queue_map_event(
 	var compressed := details
 	if uncompressed_size == -1:
 		uncompressed_size = details.size()
-		compressed = details.compress(FileAccess.COMPRESSION_FASTLZ)
+		compressed = details.compress(ISUtil.COMPRESSION_MODE)
 	if _map_send_queues.has(peer_id):
 		_map_send_queues[peer_id].append([event, compressed, uncompressed_size])
 		return
@@ -464,7 +464,7 @@ func _dispatch_overlay_update(update: Dictionary, peer_id: int) -> void:
 		ws_server.send_targeted_event(peer_id, "overlay_rejected")
 		return
 	var canonical := var_to_bytes(applied)
-	var compressed := canonical.compress(FileAccess.COMPRESSION_FASTLZ)
+	var compressed := canonical.compress(ISUtil.COMPRESSION_MODE)
 	for id: int in room.players.keys():
 		_queue_map_event(
 			room.players.getv(id).peer_id,
