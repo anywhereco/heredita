@@ -129,3 +129,80 @@ func test_zstd_brush_update_batch_round_trip() -> void:
 		var dec := _wire_round_trip(pos, 5, c, Color.WHITE, true, true)
 		var applied := server_map.apply_update(dec, 2)
 		assert_bool(applied.is_empty()).is_false()
+
+
+func _apply_local_brush(
+	img: Image, pos: Vector2, size: int, paint: Color, target: Color, targeted: bool
+) -> void:
+	var q_paint := BrushTool._quantize_color(paint)
+	var q_target := BrushTool._quantize_color(target)
+	var max_x := img.get_width() - 1
+	var max_y := img.get_height() - 1
+	var offset := Vector2(Vector2i(pos.floor()))
+	for delta: Vector2 in BrushShapes.circle(size):
+		var p := Vector2i(delta + offset)
+		if p.x < 0 or p.y < 0 or p.x > max_x or p.y > max_y:
+			continue
+		var current := img.get_pixelv(p)
+		if targeted:
+			if (q_target.a == 0.0 and current.a == 0.0) or current.is_equal_approx(q_target):
+				img.set_pixelv(p, q_paint)
+		elif current.a > 0.0:
+			img.set_pixelv(p, q_paint)
+
+
+func test_seeded_chaotic_overlapping_lines_parity() -> void:
+	var w := 64
+	var h := 64
+	var client_img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
+	client_img.fill(Color.WHITE)
+
+	# Carve a small water pocket so land/water edge checks are exercised too.
+	for y: int in range(0, 10):
+		for x: int in range(0, 10):
+			client_img.set_pixel(x, y, Color(0, 0, 0, 0))
+
+	var server_map := _make_server_map(w, h, Color.WHITE)
+	server_map.image = client_img.duplicate() as Image
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x5EED1234
+
+	var palette: Array[Color] = []
+	for i: int in range(12):
+		palette.append(Color.from_hsv(rng.randf(), rng.randf_range(0.3, 1.0), rng.randf_range(0.3, 1.0)))
+
+	for stroke: int in range(50):
+		var start := Vector2(rng.randf_range(-3.0, float(w) + 2.0), rng.randf_range(-3.0, float(h) + 2.0))
+		var finish := Vector2(rng.randf_range(-3.0, float(w) + 2.0), rng.randf_range(-3.0, float(h) + 2.0))
+		var steps := rng.randi_range(6, 20)
+		var size := rng.randi_range(1, 10)
+		var targeted := rng.randf() < 0.75
+		var paint := palette[rng.randi() % palette.size()]
+		# Mix eyedroppered pixels (land-only), palette HSV floats, and Color.WHITE.
+		var target := Color.WHITE
+		var pick_mode := rng.randi() % 3
+		if pick_mode == 0:
+			var sx := rng.randi_range(0, w - 1)
+			var sy := rng.randi_range(0, h - 1)
+			var sampled := client_img.get_pixel(sx, sy)
+			if sampled.a == 1.0:
+				target = sampled
+		elif pick_mode == 1:
+			target = palette[rng.randi() % palette.size()]
+
+		for s: int in range(steps + 1):
+			var t := float(s) / float(steps)
+			var raw_pos := start.lerp(finish, t)
+			var cur_pos := Vector2(Vector2i(raw_pos.floor()))
+			# Occasionally switch paint color/size mid-line.
+			if s > 0 and rng.randf() < 0.2:
+				paint = palette[rng.randi() % palette.size()]
+				size = rng.randi_range(1, 10)
+
+			_apply_local_brush(client_img, raw_pos, size, paint, target, targeted)
+			var dec := _wire_round_trip(cur_pos, size, paint, target, targeted, true)
+			var applied := server_map.apply_update(dec, 2)
+			assert_bool(applied.is_empty()).is_false()
+
+		assert_bool(client_img.get_data() == server_map.image.get_data()).is_true()
