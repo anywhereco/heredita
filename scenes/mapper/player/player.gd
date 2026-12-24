@@ -160,16 +160,16 @@ func _physics_process(delta: float) -> void:
 
 		var pos2: Vector2 = Vector2(position.x, position.z)
 
-		if not map.map_world_bounds.has_point(pos2):
+		if map.loaded and map.map_world_bounds.has_area() and not map.map_world_bounds.has_point(pos2):
 			var map_size := map.map_world_bounds.size
-			if map.hwrap and not map.map_world_bounds.has_point(Vector2(position.x, 0)):
+			if map.hwrap and map_size.x > 0.0 and not map.map_world_bounds.has_point(Vector2(position.x, map.map_world_bounds.position.y)):
 				var old_position := position
-				position.x = fposmod(position.x + map_size.x/2, map_size.x) - map_size.x/2 #wrap position
+				position.x = fposmod(position.x + map_size.x / 2.0, map_size.x) - map_size.x / 2.0 #wrap position
 				if local:
 					camera_pivot.move_with(old_position, position)
-			if map.vwrap and not map.map_world_bounds.has_point(Vector2(0, position.z)):
+			if map.vwrap and map_size.y > 0.0 and not map.map_world_bounds.has_point(Vector2(map.map_world_bounds.position.x, position.z)):
 				var old_position := position
-				position.z = fposmod(position.z + map_size.y/2, map_size.y) - map_size.y/2 #wrap position
+				position.z = fposmod(position.z + map_size.y / 2.0, map_size.y) - map_size.y / 2.0 #wrap position
 				if local:
 					camera_pivot.move_with(old_position, position)
 
