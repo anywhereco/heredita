@@ -220,7 +220,7 @@ jobs:
           tar -xzf "/tmp/heredita-linux-${VERSION}.tar.gz" -C /heredita/gdserver.new
           chmod +x /heredita/gdserver.new/index.x86_64
 
-          if systemctl list-unit-files | grep -q '^heredita-gdserver.service'; then
+          if [ -f /etc/systemd/system/heredita-gdserver.service ]; then
             systemctl stop heredita-gdserver
             rm -rf /heredita/gdserver.prev
             [ -d /heredita/gdserver ] && mv /heredita/gdserver /heredita/gdserver.prev
