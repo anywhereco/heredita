@@ -10,8 +10,6 @@
 [ext_resource type="Texture2D" uid="uid://bvwhjauija2h7" path="res://assets/misc/typing/indicator.png" id="8_43hv6"]
 [ext_resource type="Shader" uid="uid://dq3bodo5tsafr" path="res://scenes/mapper/player/player_body.gdshader" id="9_player_body"]
 
-[sub_resource type="SphereShape3D" id="SphereShape3D_76f00"]
-
 [sub_resource type="CompressedTexture2D" id="CompressedTexture2D_hf3r0"]
 load_path = "res://.godot/imported/flag.png-b8b21934f29684412476c2c9bc299819.s3tc.ctex"
 
@@ -57,17 +55,8 @@ shader_parameter/curve = SubResource("GradientTexture2D_43hv6")
 shader_parameter/dots = 3.0
 shader_parameter/anim_time = 1.5
 
-[node name="LocalPlayer" type="CharacterBody3D" unique_id=1173620926]
-collision_layer = 2
-axis_lock_angular_x = true
-axis_lock_angular_y = true
-axis_lock_angular_z = true
-slide_on_ceiling = false
+[node name="LocalPlayer" type="Node3D" unique_id=1173620926]
 script = ExtResource("1_xt5g5")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=224938641]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
-shape = SubResource("SphereShape3D_76f00")
 
 [node name="PlayerShape" type="MeshInstance3D" parent="." unique_id=1415231836]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
@@ -103,11 +92,10 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
 top_level = true
 script = ExtResource("5_vv4ox")
 
-[node name="CameraArm" type="SpringArm3D" parent="CameraPivot" unique_id=193810579]
-collision_mask = 2147483648
-spring_length = 5.0
+[node name="CameraArm" type="Node3D" parent="CameraPivot" unique_id=193810579]
 
 [node name="PlayerCamera" type="Camera3D" parent="CameraPivot/CameraArm" unique_id=2089464755]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
 near = 0.15
 script = ExtResource("6_4te7a")
 

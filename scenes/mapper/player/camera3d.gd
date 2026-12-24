@@ -10,9 +10,10 @@ var camera_right := false
 var camera_up := false
 var camera_down := false
 
-@onready var camera_arm: SpringArm3D = $".."
+@onready var camera_arm: Node3D = $".."
 @onready var camera_pivot: Node3D = $"../.."
-@onready var player: CharacterBody3D = $"../../.."
+@onready var player: Node3D = $"../../.."
+var arm_length := 5.0
 
 func _process(delta: float) -> void:
 	var camera_move := Vector2.ZERO
@@ -25,6 +26,13 @@ func _process(delta: float) -> void:
 	if camera_down:
 		camera_move -= Vector2.DOWN * 250
 	camera_pan(camera_move * delta)
+	position.z = arm_length
+	if global_position.y < 0.15:
+		var pivot_y := camera_pivot.global_position.y
+		var dir_y := global_position.y - pivot_y
+		if dir_y < -0.001:
+			var t := (0.15 - pivot_y) / dir_y
+			position.z = maxf(0.5, arm_length * t)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -53,9 +61,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		VirtualMouse._instance.set_action(VirtualMouse._instance.tool_action)
 
 	if event.is_action_pressed("zoom_out"):
-		camera_arm.spring_length = minf(50, camera_arm.spring_length * 1.1)
+		arm_length = minf(50.0, arm_length * 1.1)
 	elif event.is_action_pressed("zoom_in"):
-		camera_arm.spring_length = maxf(2.5, camera_arm.spring_length * (1 / 1.1))
+		arm_length = maxf(2.5, arm_length * (1.0 / 1.1))
 	elif event.is_action_pressed("topdown_cam"):
 		topdown_camera.value = not topdown_camera.value
 		if topdown_camera.value:

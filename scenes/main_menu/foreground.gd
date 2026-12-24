@@ -17,6 +17,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	TopLevel.ui = self
+	var prewarmer := MapperShaderPrewarmer.new()
+	add_child(prewarmer)
 
 func swap_page(new_page: Page) -> void:
 	var inst: Node

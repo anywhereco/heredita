@@ -12,6 +12,7 @@ var text: String
 @onready var Text: Label = find_child("Text")
 @onready var Bubble2D: Control = find_child("Bubble2D")
 @onready var BubbleTail: TextureRect = find_child("BubbleTail")
+@onready var BubbleViewport: SubViewport = $BubbleViewport
 
 var fade_curve: Curve = preload("res://scenes/mapper/chat_dice/bubble_fade_curve.tres")
 
@@ -39,6 +40,7 @@ func update_position() -> void:
 
 func _ready() -> void:
 	Text.text = text
+	BubbleViewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _process(delta: float) -> void:
@@ -53,3 +55,4 @@ func _process(delta: float) -> void:
 	update_position()
 	if BubbleTail.visible and bubble_position > 0:
 		BubbleTail.hide()
+		BubbleViewport.render_target_update_mode = SubViewport.UPDATE_ONCE

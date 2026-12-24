@@ -17,7 +17,7 @@ on:
         type: boolean
 
 env:
-  GODOT_VERSION: '4.7.1'
+  GODOT_VERSION: '4.8'
   GODOT_RELEASE: 'stable'
 
 permissions:
@@ -122,6 +122,20 @@ jobs:
           export_preset "Web" "exports/web/index.html"
           export_preset "Linux" "exports/linux/index.x86_64"
           export_preset "Server (Windows)" "exports/win/index.exe"
+
+          # Pre-compress Web assets for hereditaserver (zero runtime CPU cost).
+          pip install --quiet brotli
+          python3 - <<'PY'
+          import brotli, gzip, pathlib
+          web = pathlib.Path("exports/web")
+          for name in ("index.wasm", "index.pck", "index.js"):
+              p = web / name
+              if not p.is_file():
+                  continue
+              raw = p.read_bytes()
+              p.with_name(name + ".gz").write_bytes(gzip.compress(raw, compresslevel=9))
+              p.with_name(name + ".br").write_bytes(brotli.compress(raw, quality=11))
+          PY
 
           VERSION="${{ steps.version.outputs.version }}"
           tar -czf "dist/heredita-web-${VERSION}.tar.gz" -C exports/web .

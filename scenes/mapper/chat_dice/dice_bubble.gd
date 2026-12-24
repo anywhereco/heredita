@@ -10,6 +10,7 @@ var roller: String
 @onready var DieString: Label = find_child("DieString")
 @onready var Outcome: Label = find_child("Outcome")
 @onready var Roller: Label = find_child("Roller")
+@onready var BubbleViewport: SubViewport = $BubbleViewport
 
 var fade_curve: Curve = preload("res://scenes/mapper/chat_dice/bubble_fade_curve.tres")
 
@@ -28,6 +29,7 @@ func _ready() -> void:
 	DieString.text = die_string
 	Outcome.text = outcome
 	Roller.text = roller
+	BubbleViewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _process(delta: float) -> void:

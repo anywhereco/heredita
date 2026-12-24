@@ -3,8 +3,9 @@
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xn8uw"]
 resource_name = "Material"
 cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
 albedo_color = Color(0.9063318, 0.9063318, 0.9063318, 1)
-roughness = 0.5
 
 [sub_resource type="ArrayMesh" id="ArrayMesh_5d83a"]
 _surfaces = [{
