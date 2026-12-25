@@ -15,6 +15,7 @@ const ROOMBLOCKED_IPS_PATH: String = "roomblocked_ips.txt"
 
 
 func _ready() -> void:
+	load_roomblocked_ips()
 	bridge = Server2ServerBridge.new(self)
 	add_child(bridge)
 	add_child(ws_server)
@@ -25,14 +26,21 @@ func _ready() -> void:
 
 
 func load_roomblocked_ips() -> void:
-	roomblocked_ips_file = FileAccess.open(ROOMBLOCKED_IPS_PATH, FileAccess.READ_WRITE)
+	var mode := FileAccess.READ_WRITE if FileAccess.file_exists(ROOMBLOCKED_IPS_PATH) else FileAccess.WRITE_READ
+	roomblocked_ips_file = FileAccess.open(ROOMBLOCKED_IPS_PATH, mode)
+	if roomblocked_ips_file == null:
+		push_warning("Could not open %s (error %d)" % [ROOMBLOCKED_IPS_PATH, FileAccess.get_open_error()])
+		roomblocked_ips = []
+		return
 	roomblocked_ips = roomblocked_ips_file.get_as_text().split("\n", false)
 	roomblocked_ips_file.seek_end()
 
 
 func roomblock(ip: String) -> void:
 	roomblocked_ips.append(ip)
-	roomblocked_ips_file.store_line(ip)
+	if roomblocked_ips_file != null:
+		roomblocked_ips_file.store_line(ip)
+		roomblocked_ips_file.flush()
 
 
 func new_room_id() -> int:
@@ -85,7 +93,7 @@ func _connected(peer_id: int) -> void:
 		if ws_server.peer_ip(peer_id) in roomblocked_ips:
 			ws_server.close(peer_id, 4096, "Unable to create room")
 			return
-		var msg := await _peer_messages.binary(peer_id)
+		var msg := await _peer_messages.binary(peer_id, ISUtil.BinaryEvents.SYNC_MAP)
 		if msg.get("event") != ISUtil.BinaryEvents.SYNC_MAP:
 			ws_server.close(peer_id, 4096, "Expected a map")
 			return

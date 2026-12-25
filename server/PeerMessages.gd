@@ -19,8 +19,8 @@ func text(peer_id: int) -> Result:
 	return Result.ok(packet[1])
 
 
-func binary(peer_id: int) -> Dictionary:
-	var packet := await _wait(peer_id, _server.binary_message)
+func binary(peer_id: int, expected_event: int = -1) -> Dictionary:
+	var packet := await _wait(peer_id, _server.binary_message, expected_event)
 	if packet.is_empty():
 		return {}
 	return {
@@ -29,8 +29,8 @@ func binary(peer_id: int) -> Dictionary:
 	}
 
 
-func _wait(peer_id: int, incoming: Signal) -> Array:
-	var pending := PendingMessage.new(peer_id)
+func _wait(peer_id: int, incoming: Signal, expected_event: int = -1) -> Array:
+	var pending := PendingMessage.new(peer_id, expected_event)
 	var timer: SceneTreeTimer
 	if _timeout_seconds > 0.0:
 		timer = _server.get_tree().create_timer(_timeout_seconds)
@@ -51,13 +51,18 @@ class PendingMessage:
 	signal done(packet: Array)
 
 	var peer_id: int
+	var expected_event: int
 
-	func _init(id: int) -> void:
+	func _init(id: int, event_filter: int = -1) -> void:
 		peer_id = id
+		expected_event = event_filter
 
 	func received(...packet: Array) -> void:
-		if packet[0] == peer_id:
-			done.emit(packet)
+		if packet[0] != peer_id:
+			return
+		if expected_event != -1 and (packet.size() < 2 or packet[1] != expected_event):
+			return
+		done.emit(packet)
 
 	func closed(id: int, _code: int, _reason: String) -> void:
 		if id == peer_id:

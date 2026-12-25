@@ -16,14 +16,43 @@ var tasks: Array[Task] = []
 var _map_send_queues: Dictionary[int, Array] = {}
 
 
-func _get_verification(target_eid: int) -> Result:
-	var eid := 0x7fffffffffffffff
-	var ret: Array
-	while eid != target_eid:
-		ret = await server_controller.bridge.token_verification
-		eid = ret[0]
-		print(eid, " <- new verify | target -> ", target_eid)
-	return ret[1] as Result
+const VERIFY_TIMEOUT_SECONDS := 30.0
+
+func _get_verification(target_eid: int, peer_id: int = -1) -> Result:
+	var pending := PendingVerification.new(target_eid, peer_id)
+	var timer := get_tree().create_timer(VERIFY_TIMEOUT_SECONDS)
+	timer.timeout.connect(pending.timed_out)
+	server_controller.bridge.token_verification.connect(pending.received)
+	ws_server.closed.connect(pending.peer_closed)
+	var result: Result = await pending.done
+	server_controller.bridge.token_verification.disconnect(pending.received)
+	ws_server.closed.disconnect(pending.peer_closed)
+	timer.timeout.disconnect(pending.timed_out)
+	return result
+
+
+class PendingVerification:
+	extends RefCounted
+
+	signal done(result: Result)
+
+	var target_eid: int
+	var peer_id: int
+
+	func _init(eid: int, pid: int) -> void:
+		target_eid = eid
+		peer_id = pid
+
+	func received(eid: int, result: Result) -> void:
+		if eid == target_eid:
+			done.emit(result)
+
+	func peer_closed(id: int, _code: int, _reason: String) -> void:
+		if peer_id != -1 and id == peer_id:
+			done.emit(Result.err(ERR_CONNECTION_ERROR))
+
+	func timed_out() -> void:
+		done.emit(Result.err(ERR_TIMEOUT))
 
 
 func peer_player_id(peer_id: int) -> int:
@@ -32,13 +61,16 @@ func peer_player_id(peer_id: int) -> int:
 
 func _on_peer_close(peer_id: int) -> void:
 	_map_send_queues.erase(peer_id)
-	connected_peers.erase(peer_id)
+	var had_peer := connected_peers.erase(peer_id)
 	var player_id := peer_player_id(peer_id)
 	_peer_to_player.erase(peer_id)
-	room.players.erase(player_id)
-	send_event("_is2_player_exit", player_id)
-	if room.close_on_empty and not room.players.keys():
-		server_controller.close_room(server_controller._room_find_id(self))
+	if player_id != -1:
+		room.players.erase(player_id)
+		send_event("_is2_player_exit", player_id)
+	if (had_peer or player_id != -1) and room.close_on_empty and not room.players.keys():
+		var room_id: int = server_controller._room_find_id(self)
+		if server_controller.rooms.has(room_id):
+			server_controller.close_room(room_id)
 
 
 func peer_close(peer_id: int, code := 1000, reason := "") -> void:
@@ -188,7 +220,7 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 		player.logged_in = false
 	else:
 		var eid := server_controller.bridge.validate_token_request(token as String)
-		var result := await _get_verification(eid)
+		var result := await _get_verification(eid, peer_id)
 		if result.is_err():
 			ws_server.close(peer_id, 4101, "Invalid token")
 			return
@@ -237,17 +269,22 @@ func parse_player_id(data: Variant) -> int:
 func parse_event(data: Dictionary, peer_id: int) -> bool:
 	if data.get("event") is not String:
 		return false
+	var sender_id := peer_player_id(peer_id)
+	if not room.players.has(sender_id):
+		return false
+	var sender: Player = room.players.getv(sender_id)
 	var event: String = data["event"]
 	if event.begins_with("mod:"):
-		if not (room.players.getv(peer_player_id(peer_id)).rank >= UserEnums.Rank.MODERATOR):
+		if not (sender.rank >= UserEnums.Rank.MODERATOR):
 			return false
 	match event:
 		"mod:roomblock_creator":
 			var ip: String = room.creator_ip
 			server_controller.roomblock(ip)
+			return false
 		"load_map":
-			if room.players.getv(peer_player_id(peer_id)).privileged():
-				var msg := await _peer_messages.binary(peer_id)
+			if sender.privileged():
+				var msg := await _peer_messages.binary(peer_id, ISUtil.BinaryEvents.FORCE_RESYNC_MAP)
 				if msg.get("event") != ISUtil.BinaryEvents.FORCE_RESYNC_MAP:
 					return false #Dude. Uncool
 				@warning_ignore("unsafe_call_argument")
@@ -262,20 +299,21 @@ func parse_event(data: Dictionary, peer_id: int) -> bool:
 				return false
 			var update := _apply_map_update(data["details"] as Dictionary, peer_id)
 			if not update.is_empty():
-				send_event("map_update", update, peer_player_id(peer_id))
+				send_event("map_update", update, sender_id)
 			return false
 		"typing_status":
-			var id := peer_player_id(peer_id)
-			room.players.getv(id).status["typing"] = data["details"]
-			update_player_status(id)
+			sender.status["typing"] = data["details"]
+			update_player_status(sender_id)
+			return false
 		"change_rp_name":
 			if ISUtil.validate_rp_name(data["details"] as String) or data["details"] == "":  #allow blanking to reset
-				var id := peer_player_id(peer_id)
-				room.players.getv(id).status["rp_name"] = data["details"]
-				update_player_status(id)
+				sender.status["rp_name"] = data["details"]
+				update_player_status(sender_id)
+			return false
 		"map_resync":
 			var serialized := room.map.serialize()
 			_queue_map_event(peer_id, ISUtil.BinaryEvents.SYNC_MAP, serialized)
+			return false
 		"dice":
 			if (
 				typeof(data["details"]["settings"]["min"]) != TYPE_FLOAT
@@ -286,22 +324,19 @@ func parse_event(data: Dictionary, peer_id: int) -> bool:
 			send_event(
 				"dice_result",
 				{
-					"player_id": peer_player_id(peer_id),
+					"player_id": sender_id,
 					"position": data["details"]["position"],
 					"result": Dice.roll(data["details"]["settings"] as Dictionary).to_data()
 				}
 			)
 			return false
 		"room_details":
-			if (
-				data.get("details") is Dictionary
-				and room.players.getv(peer_player_id(peer_id)).privileged()
-			):
+			if data.get("details") is Dictionary and sender.privileged():
 				room.apply_details(data["details"] as Dictionary)
 				send_event("room_details", room.details())
 			return false
 		"calendar_sync":
-			if room.players.getv(peer_player_id(peer_id)).privileged():
+			if sender.privileged():
 				@warning_ignore("unsafe_call_argument")
 				var tempcal := Calendar.from_json_safe(data["details"])
 				if tempcal == null:
@@ -312,70 +347,77 @@ func parse_event(data: Dictionary, peer_id: int) -> bool:
 				if room.map.calendar.year > 1_000_000_000:
 					room.map.calendar.year = 1_000_000_000
 				sync_calendar()
-				return false
 			return false
 		"ban":
 			var id := parse_player_id(data["details"])
-			if id == NOT_VALID_PLAYER_ID:
+			if id == NOT_VALID_PLAYER_ID or not room.players.has(id):
 				return false
 			var player: Player = room.players.getv(id)
-			if room.players.getv(peer_player_id(peer_id)).privileged_over(player):
+			if sender.privileged_over(player):
 				var banned_peer: int = player.peer_id
 				room.banned_ips.append(ws_server.peer_ip(banned_peer))
 				ws_server.close(banned_peer, 5000, "Banned from this room")
+			return false
 		"kick":
 			var id := parse_player_id(data["details"])
-			if id == NOT_VALID_PLAYER_ID:
+			if id == NOT_VALID_PLAYER_ID or not room.players.has(id):
 				return false
 			var player: Player = room.players.getv(id)
-			if room.players.getv(peer_player_id(peer_id)).privileged_over(player):
+			if sender.privileged_over(player):
 				var kicked_peer: int = player.peer_id
 				ws_server.close(kicked_peer, 5001, "Kicked from this room")
+			return false
 		"mute":
 			var id := parse_player_id(data["details"])
-			if id == NOT_VALID_PLAYER_ID:
+			if id == NOT_VALID_PLAYER_ID or not room.players.has(id):
 				return false
 			var player: Player = room.players.getv(id)
-			if room.players.getv(peer_player_id(peer_id)).privileged_over(player):
+			if sender.privileged_over(player):
 				player.status["muted"] = true
 				update_player_status(id)
+			return false
 		"unmute":
 			var id := parse_player_id(data["details"])
-			if id == NOT_VALID_PLAYER_ID:
+			if id == NOT_VALID_PLAYER_ID or not room.players.has(id):
 				return false
 			var player: Player = room.players.getv(id)
-			if room.players.getv(peer_player_id(peer_id)).privileged_over(player):
+			if sender.privileged_over(player):
 				player.status["muted"] = false
 				update_player_status(id)
+			return false
 		"make_operator":
 			var id := parse_player_id(data["details"])
-			if id == NOT_VALID_PLAYER_ID:
+			if id == NOT_VALID_PLAYER_ID or not room.players.has(id):
 				return false
 			var player: Player = room.players.getv(id)
-			if room.players.getv(peer_player_id(peer_id)).privileged():
+			if sender.privileged():
 				player.operator = true
 				update_player_operator_status(id)
+			return false
 		"remove_operator":
 			var id := parse_player_id(data["details"])
-			if id == NOT_VALID_PLAYER_ID:
+			if id == NOT_VALID_PLAYER_ID or not room.players.has(id):
 				return false
 			var player: Player = room.players.getv(id)
-			if room.players.getv(peer_player_id(peer_id)).privileged_over(player):
+			if sender.privileged_over(player):
 				player.operator = false
 				update_player_operator_status(id)
+			return false
 		"purge_player":
 			var id := parse_player_id(data["details"])
-			if id == NOT_VALID_PLAYER_ID:
+			if id == NOT_VALID_PLAYER_ID or not room.players.has(id):
 				return false
 			var player: Player = room.players.getv(id)
-			if room.players.getv(peer_player_id(peer_id)).privileged_over(player):
+			if sender.privileged_over(player):
 				revert_peer_drawing(id)
+			return false
 		"chat_message":
-			var player: Player = room.players.getv(peer_player_id(peer_id))
-			return not player.status.get("muted", false)
+			return not sender.status.get("muted", false)
+		"player_update_request":
+			return true
 
 	#return value is true if it should be broadcasted to the rest of the server
-	return true
+	return false
 
 
 func revert_peer_drawing(peer: int) -> void:
