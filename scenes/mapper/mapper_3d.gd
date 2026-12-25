@@ -137,8 +137,8 @@ func binary_message_recieved(
 	elif event == ISUtil.BinaryEvents.AVATAR_UPDATE:
 		var avatar_data := ISUtil.decode_avatar_update(details)
 		if not avatar_data.is_empty():
-			var node := PlayerBalls._instance.get_node(str(player_id))
-			if node:
+			var node := PlayerBalls._instance.get_node_or_null(str(player_id))
+			if node != null:
 				node.frame_data = avatar_data
 
 

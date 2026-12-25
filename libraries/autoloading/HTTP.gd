@@ -43,16 +43,17 @@ func request(
 		error = req.request(url, [], method)
 
 	if error != OK:
+		req.queue_free()
 		return Result.err(HTTPResult.INVALID)
 
 	var request_outcome: Array = await req.request_completed
 
 	var result: int = request_outcome[0]
-	var _response_code: int = request_outcome[1]
+	var response_code: int = request_outcome[1]
 	var _headers: PackedStringArray = request_outcome[2]
 	var body: PackedByteArray = request_outcome[3]
 
-	if result != HTTPRequest.RESULT_SUCCESS:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code >= 400:
 		return Result.err(HTTPResult.FAILED_REQUEST)
 
 	var json := JSON.new()

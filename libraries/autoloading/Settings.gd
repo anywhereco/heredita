@@ -47,7 +47,7 @@ func _ready() -> void:
 	pass
 
 
-func _load_settings() -> bool:
+func _load_settings() -> Error:
 	settings = ReactiveDictionary.new({})
 	var config := ConfigFile.new()
 	var err := config.load(SAVE_PATH)

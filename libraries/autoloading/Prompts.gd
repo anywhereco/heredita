@@ -83,14 +83,11 @@ func close_top_prompt() -> PromptActionResult:
 
 
 func _update_prompt_ids() -> void:
-	var to_be_erased: Array[int] = []
-	for idx in range(prompts.size()):
+	for idx in range(prompts.size() - 1, -1, -1):
 		if not is_instance_valid(prompts[idx]):
-			to_be_erased.append(idx)
-			continue
+			prompts.remove_at(idx)
+	for idx in range(prompts.size()):
 		prompts[idx].idx = idx
-	for idx in to_be_erased:
-		prompts.erase(idx)
 
 
 ## Will return null in the case of the node not being in a prompt.
