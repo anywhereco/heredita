@@ -74,18 +74,41 @@ func brush_events(event: InputEvent) -> void:
 		is_painting = false
 
 
+static func _quantize_color(color: Color) -> Color:
+	return Color8(
+		clampi(color.r8, 0, 255),
+		clampi(color.g8, 0, 255),
+		clampi(color.b8, 0, 255),
+		clampi(color.a8, 0, 255)
+	)
+
+
 func brush_action(
 	brush_size: int, paint: Color, target: Color, offset: Vector2 = Vector2.ZERO
 ) -> void:
 	if not _can_paint(paint, target):
 		return
+	var q_paint := _quantize_color(paint)
+	var q_target := _quantize_color(target)
+	if Map._instance.pending_resync.value:
+		Map._instance.queued_changes.append(
+			{
+				"type": "brush",
+				"size": float(brush_size),
+				"paint_color": [q_paint.r, q_paint.g, q_paint.b, q_paint.a],
+				"target_color": [q_target.r, q_target.g, q_target.b, q_target.a],
+				"targeted": is_targeted.value,
+				"pos": [offset.x, offset.y]
+			}
+		)
+		return
 	if offset:
 		Map._instance.set_pixels_at_maybe_targeted(
-			shape.get_vec2s(brush_size), paint, target, is_targeted.value, offset
+			shape.get_vec2s(brush_size), q_paint, q_target, is_targeted.value, offset
 		)
 	else:
 		Map._instance.set_pixels_at_map_pos_targeted(
-			shape.get_vec2s(brush_size), paint, target, is_targeted.value
+			shape.get_vec2s(brush_size), q_paint, q_target, is_targeted.value
 		)
 
 
@@ -106,6 +129,7 @@ func _update_brush() -> void:
 		size, shape.get_as_image(size), target_color.value, is_targeted.value, mod
 	)
 	_last_painted_pos = Vector2i(-INF, -INF)
+	_last_sent_pos = Vector2i(-INF, -INF)
 
 
 func _send_brush_update(pos: Vector2) -> void:
@@ -123,7 +147,7 @@ func _process(_delta: float) -> void:
 		var cur_pos := Vector2i(Map._instance.map_pos.value.floor())
 		if cur_pos != _last_painted_pos:
 			_last_painted_pos = cur_pos
-			brush_action(size, paint_color.value, target_color.value)
+			brush_action(size, paint_color.value, target_color.value, Vector2(cur_pos))
 		if State.client:
 			if cur_pos != _last_sent_pos:
 				_last_sent_pos = cur_pos
