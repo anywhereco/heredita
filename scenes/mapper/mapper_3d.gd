@@ -23,10 +23,6 @@ var dice: DiceTool = DiceTool.new()
 var marking: MarkingTool = MarkingTool.new()
 var map_text: MapTextTool = MapTextTool.new()
 
-# May be empty
-var map_data_compressed: PackedByteArray
-var map_data_uncompr_size: int
-
 
 func _ssao_toggled(reactive: ReactiveBool) -> void:
 	var env: WorldEnvironment = $Environment

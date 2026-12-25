@@ -77,15 +77,9 @@ func canonical_update(details: Dictionary) -> Dictionary:
 static func image_from_buffer(buffer: PackedByteArray, format: String = "png") -> Image:
 	if buffer.size() > MAX_IMAGE_BYTES or format not in ["png", "jpg", "jpeg", "webp", "bmp"]:
 		return null
-	var stream := StreamPeerBuffer.new()
-	stream.data_array = buffer
-	var size := ImageHeaderReader.get_reader(format).read_resolution(stream)
-	if (
-		size.x <= 0 or size.y <= 0 or size.x > MAX_IMAGE_SIDE or size.y > MAX_IMAGE_SIDE
-		or size.x * size.y > MAX_IMAGE_PIXELS
-	):
-		return null
-	var result := MapData._bytes_to_image(format, buffer)
+	var result := MapData._bytes_to_image(
+		format, buffer, Vector2i(MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), MAX_IMAGE_PIXELS
+	)
 	return result.val() if result.is_ok() else null
 
 

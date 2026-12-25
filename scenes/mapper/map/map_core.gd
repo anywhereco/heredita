@@ -371,8 +371,10 @@ func _ready() -> void:
 		load_from_original()
 		_data_pending_init = false
 	preview_plane.pixel_size = pixel_size
-	map_text.set_texts(pending_texts)
-	map_overlays.set_globals(pending_overlays)
+	if not pending_texts.labels.is_empty():
+		map_text.set_texts(pending_texts)
+	if not pending_overlays.overlays.is_empty():
+		map_overlays.set_globals(pending_overlays)
 
 
 func brightness_change(brightness: ReactiveFloat) -> void:
@@ -380,19 +382,31 @@ func brightness_change(brightness: ReactiveFloat) -> void:
 		chunk.modulate = Color(brightness.value, brightness.value, brightness.value, 1)
 
 
-func update_map_pos() -> void:
-	var mouse_position := get_viewport().get_mouse_position()  #VirtualMouse._instance.position
-	# The map is at zero on the Y axis
+func screen_to_world_pos(screen_pos: Vector2) -> Vector2:
+	var camera := player_camera if player_camera != null else get_viewport().get_camera_3d()
+	if camera == null:
+		return -Vector2.INF
 	var intersect: Variant = Plane.PLANE_XZ.intersects_ray(
-		player_camera.project_ray_origin(mouse_position),
-		player_camera.project_ray_normal(mouse_position)
+		camera.project_ray_origin(screen_pos), camera.project_ray_normal(screen_pos)
 	)
 	if intersect is not Vector3:
-		return
+		return -Vector2.INF
 	@warning_ignore("unsafe_call_argument")
-	var intersect_pos: Vector2 = Vector2(intersect.x, intersect.z)
+	return Vector2(intersect.x, intersect.z)
+
+
+func screen_to_map_pos(screen_pos: Vector2) -> Vector2:
+	var world_pos := screen_to_world_pos(screen_pos)
+	if not world_pos.is_finite():
+		return Vector2.INF
+	return world_space_to_map_space(world_pos)
+
+
+func update_map_pos() -> void:
+	var new_pos := screen_to_map_pos(get_viewport().get_mouse_position())
+	if not new_pos.is_finite():
+		return
 	var prev_pos := map_pos.value
-	var new_pos := world_space_to_map_space(intersect_pos)
 	if not is_in_bounding_box(
 		new_pos, Vector2(-30, -30), original_map_size + Vector2(30, 30)
 	):
@@ -545,7 +559,7 @@ func apply_update(details: Dictionary) -> void:
 		):
 			return
 		@warning_ignore("unsafe_call_argument")
-		Map._instance.set_pixels_at_maybe_targeted(
+		set_pixels_at_maybe_targeted(
 			brush_shape_map.get_vec2s(details["size"]),
 			ISUtil.to_color(details["paint_color"]),
 			ISUtil.to_color(details["target_color"]),
