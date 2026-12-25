@@ -57,11 +57,9 @@ func display_result(position: Vector3, player_id: int, result: DiceResult) -> vo
 		result_string = str(int(result["outcome"]))
 	elif result["outcome"] is Array:
 		pass  #this doesnt happen yet so we dont have to deal with it
-	var roller: String
-	if State.client:
+	var roller := ""
+	if State.client and State.room and State.room.players.has(player_id):
 		roller = tr("mapper/dice.roller") % State.room.players.getv(player_id).username
-	else:
-		roller = ""
 	var dice_bubble := DiceBubble.create(result["die_string"] as String, result_string, roller)
 	MapperRoot._instance.add_child(dice_bubble)
 	dice_bubble.position = position

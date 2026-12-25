@@ -8,8 +8,8 @@ var players_listed := []
 
 func get_player(player_id: int) -> PlayerMovement:
 	if player_id == State.client.player_id:
-		return get_parent().get_node("LocalPlayer")
-	return get_node(str(player_id))
+		return get_parent().get_node_or_null("LocalPlayer")
+	return get_node_or_null(str(player_id))
 
 
 func _ready() -> void:
@@ -21,14 +21,10 @@ func _ready() -> void:
 
 
 func receive_update(event: String, user_id: int, message: Variant) -> void:
-	if State.room:
-		if event == "avatar_update" and user_id != State.client.player_id and message is Dictionary:
-			get_node(str(user_id)).frame_data = message
-		if event == "chat_message":
-			if user_id == State.client.player_id:
-				get_parent().get_node("LocalPlayer").add_bubble(message)
-			else:
-				get_node(str(user_id)).add_bubble(message)
+	if State.room and event == "chat_message":
+		var target := get_player(user_id)
+		if target != null:
+			target.add_bubble(message)
 
 
 func add_player(player_id: int) -> void:
@@ -42,8 +38,9 @@ func add_player(player_id: int) -> void:
 
 
 func remove_player(player_id: int) -> void:
-	var player_node := get_node(str(player_id))
-	player_node.queue_free()
+	var player_node := get_node_or_null(str(player_id))
+	if player_node != null:
+		player_node.queue_free()
 
 
 func refresh_players(players: ReactiveDictionary) -> void:
