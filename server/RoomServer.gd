@@ -154,10 +154,10 @@ func close_room() -> void:
 
 func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 	if room.players.size() >= room.player_limit:
-		ws_server.close(peer_id, 6144, "The room is at maximum capacity.")
+		ws_server.close(peer_id, ISUtil.CloseCode.ROOM_FULL, "The room is at maximum capacity.")
 		return
 	if ws_server.peer_ip(peer_id) in room.banned_ips:
-		ws_server.close(peer_id, 6145, "You are banned from this room.")
+		ws_server.close(peer_id, ISUtil.CloseCode.BANNED_ON_JOIN, "You are banned from this room.")
 		return
 	room.id_iterator += 1
 	var player_id := room.id_iterator
@@ -179,10 +179,10 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 		while attempts <= 5:
 			var password_json := await _peer_messages.text(peer_id)
 			if not ISUtil.valid_event_is(password_json, "_is2_password_attempt"):
-				ws_server.close(peer_id, 4096, "Protocol failurea")
+				ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failurea")
 				return
 			if password_json.is_err():
-				ws_server.close(peer_id, 4096, "Protocol failure")
+				ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failure")
 				return
 			if password_json.val()["details"] == room.password:
 				ws_server.send_targeted_event(peer_id, "_is2_login_valid_password")
@@ -190,30 +190,30 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 			ws_server.send_targeted_event(peer_id, "_is2_login_invalid_password", 5 - attempts)
 			attempts += 1
 		if attempts > 5:
-			ws_server.close(peer_id, 4097, "Too many password attempts")
+			ws_server.close(peer_id, ISUtil.CloseCode.TOO_MANY_PASSWORD_ATTEMPTS, "Too many password attempts")
 			return
 
 	ws_server.send_targeted_event(peer_id, "_is2_username")
 	var username_json := await _peer_messages.text(peer_id)
 	var player: Player
 	if not ISUtil.valid_event_is(username_json, "_is2_username"):
-		ws_server.close(peer_id, 4096, "Protocol failureb")
+		ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failureb")
 		return
 	else:
 		player = Player.new(peer_id, {username = username_json.val()["details"], logged_in = false})
 
 	if len(player.username) < 3 or len(player.username) > 20:
-		ws_server.close(peer_id, 4099, "Invalid username")
+		ws_server.close(peer_id, ISUtil.CloseCode.INVALID_USERNAME, "Invalid username")
 		return
 
 	if player.username in room.taken_usernames():
-		ws_server.close(peer_id, 4100, "Username in use")
+		ws_server.close(peer_id, ISUtil.CloseCode.USERNAME_IN_USE, "Username in use")
 		return
 
 	ws_server.send_targeted_event(peer_id, "_is2_token")
 	var token_json := await _peer_messages.text(peer_id)
 	if not ISUtil.valid_event_is(token_json, "_is2_token"):
-		ws_server.close(peer_id, 4096, "Expected a token")
+		ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Expected a token")
 		return
 	var token: Variant = token_json.val()["details"]
 	if token == "" or token == null:
@@ -222,7 +222,7 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 		var eid := server_controller.bridge.validate_token_request(token as String)
 		var result := await _get_verification(eid, peer_id)
 		if result.is_err():
-			ws_server.close(peer_id, 4101, "Invalid token")
+			ws_server.close(peer_id, ISUtil.CloseCode.INVALID_TOKEN, "Invalid token")
 			return
 		else:
 			player.logged_in = true
@@ -356,7 +356,7 @@ func parse_event(data: Dictionary, peer_id: int) -> bool:
 			if sender.privileged_over(player):
 				var banned_peer: int = player.peer_id
 				room.banned_ips.append(ws_server.peer_ip(banned_peer))
-				ws_server.close(banned_peer, 5000, "Banned from this room")
+				ws_server.close(banned_peer, ISUtil.CloseCode.BANNED, "Banned from this room")
 			return false
 		"kick":
 			var id := parse_player_id(data["details"])
@@ -365,7 +365,7 @@ func parse_event(data: Dictionary, peer_id: int) -> bool:
 			var player: Player = room.players.getv(id)
 			if sender.privileged_over(player):
 				var kicked_peer: int = player.peer_id
-				ws_server.close(kicked_peer, 5001, "Kicked from this room")
+				ws_server.close(kicked_peer, ISUtil.CloseCode.KICKED, "Kicked from this room")
 			return false
 		"mute":
 			var id := parse_player_id(data["details"])

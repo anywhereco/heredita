@@ -83,7 +83,7 @@ func _connected(peer_id: int) -> void:
 		@warning_ignore("unsafe_call_argument")
 		var rid := int(json.val()["details"])
 		if not rooms.has(rid):
-			ws_server.close(peer_id, 6146, "Room does not exist")
+			ws_server.close(peer_id, ISUtil.CloseCode.ROOM_NOT_FOUND, "Room does not exist")
 			return
 		peer_rooms[peer_id] = rid
 		var r := rooms[rid]
@@ -91,11 +91,11 @@ func _connected(peer_id: int) -> void:
 		return
 	elif ISUtil.valid_event_is(json, "_is2_create_room"):
 		if ws_server.peer_ip(peer_id) in roomblocked_ips:
-			ws_server.close(peer_id, 4096, "Unable to create room")
+			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Unable to create room")
 			return
 		var msg := await _peer_messages.binary(peer_id, ISUtil.BinaryEvents.SYNC_MAP)
 		if msg.get("event") != ISUtil.BinaryEvents.SYNC_MAP:
-			ws_server.close(peer_id, 4096, "Expected a map")
+			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Expected a map")
 			return
 		@warning_ignore("unsafe_call_argument")
 		var rid := create_room(json.val()["details"], msg["data"])
@@ -103,7 +103,7 @@ func _connected(peer_id: int) -> void:
 		var r := rooms[rid]
 		r._connected(peer_id, true, rid)
 		return
-	ws_server.close(peer_id, 4096, "Protocol failuree")
+	ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failuree")
 
 
 func _text_data(peer_id: int, data: Dictionary) -> void:
@@ -115,7 +115,7 @@ func _text_data(peer_id: int, data: Dictionary) -> void:
 			ISUtil.valid_event_is(data_json, "_is2_room_info")
 			or ISUtil.valid_event_is(data_json, "_is2_create_room")
 		):
-			ws_server.close(peer_id, 4096, "Protocol failured")
+			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failured")
 
 
 func _binary_message(
@@ -125,7 +125,7 @@ func _binary_message(
 		rooms[peer_rooms[peer_id]]._binary_message(peer_id, event, player_id, flags, details)
 	else:
 		if not event in ISUtil.BinaryEvents.values():  # TODO probably needs to be only the map events
-			ws_server.close(peer_id, 4096, "Protocol failurec")
+			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failurec")
 
 
 func _closed(peer_id: int, code: int, reason: String) -> void:

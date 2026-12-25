@@ -16,6 +16,44 @@ enum BinaryFlags {
 
 enum BinaryEvents {SYNC_MAP = 0x0, FORCE_RESYNC_MAP = 0x1, BRUSH_UPDATE = 0x2, AVATAR_UPDATE = 0x3, OVERLAY_UPDATE = 0x4}
 
+## Application-defined WebSocket close codes (RFC 6455 private-use range 4000-4999).
+enum CloseCode {
+	REQUEST_REJECTED = 4096,
+	TOO_MANY_PASSWORD_ATTEMPTS = 4097,
+	INVALID_USERNAME = 4099,
+	USERNAME_IN_USE = 4100,
+	INVALID_TOKEN = 4101,
+	BANNED = 4200,
+	KICKED = 4201,
+	ROOM_FULL = 4300,
+	BANNED_ON_JOIN = 4301,
+	ROOM_NOT_FOUND = 4302,
+}
+
+
+static func close_code_translation_key(code: int) -> String:
+	match code:
+		CloseCode.REQUEST_REJECTED:
+			return "network/close.request_rejected"
+		CloseCode.TOO_MANY_PASSWORD_ATTEMPTS:
+			return "network/close.password_attempts"
+		CloseCode.INVALID_USERNAME:
+			return "network/close.username_invalid"
+		CloseCode.USERNAME_IN_USE:
+			return "network/close.username_in_use"
+		CloseCode.INVALID_TOKEN:
+			return "network/close.token_invalid"
+		CloseCode.BANNED, CloseCode.BANNED_ON_JOIN:
+			return "network/close.banned"
+		CloseCode.KICKED:
+			return "network/close.kicked"
+		CloseCode.ROOM_FULL:
+			return "network/close.capacity"
+		CloseCode.ROOM_NOT_FOUND:
+			return "network/close.room_not_found"
+		_:
+			return ""
+
 
 static func validate_rp_name(name: String) -> bool:  #might be used for more things later idk
 	if not name.strip_edges():  #basic whitespace check; maybe use something stronger for weird unicode characters in the future
