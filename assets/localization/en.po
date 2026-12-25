@@ -215,10 +215,10 @@ msgid "roomlist/loading.mapper.create_failed"
 msgstr "Could not create the mapper."
 
 msgid "roomlist/join.failed"
-msgstr "Failed to join room: %d"
+msgstr "Failed to join room."
 
 msgid "roomlist/join.failed.reason"
-msgstr "%s (%s)"
+msgstr "Failed to join room: %s"
 
 msgid "common/ok"
 msgstr "OK"

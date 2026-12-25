@@ -407,11 +407,13 @@ func premature_close() -> void:
 	var reason_text := State.client.socket.get_close_reason()
 	print("Failed to join room: %d" % reason)
 	if _game_loading and not _mapper_load_started:
-		var message := tr("roomlist/join.failed") % reason
 		var reason_key := ISUtil.close_code_translation_key(reason)
 		var localized_reason := "" if reason_key.is_empty() else tr(reason_key)
 		if localized_reason.is_empty():
 			localized_reason = reason_text
-		if not localized_reason.is_empty():
-			message = tr("roomlist/join.failed.reason") % [message, localized_reason]
+		var message := (
+			tr("roomlist/join.failed")
+			if localized_reason.is_empty()
+			else tr("roomlist/join.failed.reason") % localized_reason
+		)
 		_fail_game_load(message)
