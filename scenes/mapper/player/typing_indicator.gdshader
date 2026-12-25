@@ -11,7 +11,7 @@ void vertex() {
 }
 
 float s_curve(float x) {
-    return x * x * (3.0 - 2.0 * x);
+	return x * x * (3.0 - 2.0 * x);
 }
 
 void fragment() {
