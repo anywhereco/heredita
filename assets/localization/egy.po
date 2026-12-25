@@ -215,10 +215,10 @@ msgid "roomlist/loading.mapper.create_failed"
 msgstr "locd: Could not create the mapper."
 
 msgid "roomlist/join.failed"
-msgstr "locd: Failed to join room: %d"
+msgstr "locd: Failed to join room."
 
 msgid "roomlist/join.failed.reason"
-msgstr "locd: %s (%s)"
+msgstr "locd: Failed to join room: %s"
 
 msgid "common/ok"
 msgstr "locd: OK"

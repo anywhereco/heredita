@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://beoi88qrdnbyd"]
 
-[ext_resource type="Script" path="res://scenes/main_menu/background/globe_2d.gd" id="1_globe_gd"]
-[ext_resource type="Shader" path="res://scenes/main_menu/background/globe_2d.gdshader" id="2_globe_sh"]
+[ext_resource type="Script" uid="uid://w15u6f7ppkcm" path="res://scenes/main_menu/background/globe_2d.gd" id="1_globe_gd"]
+[ext_resource type="Shader" uid="uid://bpisydeutlt2e" path="res://scenes/main_menu/background/globe_2d.gdshader" id="2_globe_sh"]
 [ext_resource type="Texture2D" uid="uid://ccdfjouxn2qf0" path="res://assets/map/globe_terrain.png" id="3_terrain"]
 [ext_resource type="Texture2D" uid="uid://bv3ci7lpwsojy" path="res://assets/map/earth-normal.png" id="4_normal"]
 
@@ -9,6 +9,25 @@
 shader = ExtResource("2_globe_sh")
 shader_parameter/terrain_tex = ExtResource("3_terrain")
 shader_parameter/normal_tex = ExtResource("4_normal")
+shader_parameter/spin_angle = 0.0
+shader_parameter/time_sec = 0.0
+shader_parameter/bg_color = Color(0.004, 0.008, 0.015, 1)
+shader_parameter/ocean_color = Color(0.035294, 0.035294, 0.211765, 1)
+shader_parameter/sun_dir = Vector3(-0.9848077, 0.17364821, 0)
+shader_parameter/sun_color = Color(1, 0.9075061, 0.7100272, 1)
+shader_parameter/ambient_color = Color(0.015, 0.018, 0.035, 1)
+shader_parameter/normal_scale = 0.15
+shader_parameter/land_sun_gain = 1.15
+shader_parameter/land_roughness = 0.03
+shader_parameter/ocean_sun_gain = 0.55
+shader_parameter/ocean_roughness = 0.7
+shader_parameter/ocean_spec_strength = 0.095
+shader_parameter/ocean_spec_power = 5.5
+shader_parameter/ocean_spec_color = Color(0.65, 0.58, 0.58, 1)
+shader_parameter/scattering_wavelengths = Vector3(700, 530, 440)
+shader_parameter/halo_intensity = 0.58
+shader_parameter/halo_falloff_power = 2.6
+shader_parameter/rayleigh_depth = 2.05
 
 [node name="Background" type="CanvasLayer" unique_id=1274816172]
 layer = -1
