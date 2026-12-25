@@ -186,7 +186,7 @@ static func test_flags(flags: int, test: int) -> bool:
 
 
 static func message_is_chunking_related(message: PackedByteArray) -> bool:
-	var flags := message.decode_u8(4)
+	var flags := message.decode_u8(0)
 	return flags & (BinaryFlags.CHUNK_START_HEADER | BinaryFlags.CHUNK_PART)
 
 
@@ -236,7 +236,8 @@ class ChunkSender:
 
 	signal chunk_recieved(id: int)
 
-	var current_channel_count: int = 0
+	var _active_channels: Array[bool] = []
+	var _cancelled: bool = false
 
 	var chunk_id: int = 0
 
@@ -269,6 +270,19 @@ class ChunkSender:
 
 	func _init(_send: Callable) -> void:
 		send_to_socket = _send
+		_active_channels.resize(MAX_CHANNELS)
+		_active_channels.fill(false)
+
+	func cancel() -> void:
+		_cancelled = true
+		chunk_recieved.emit(-1)
+
+	func _acquire_channel() -> int:
+		for ch in MAX_CHANNELS:
+			if not _active_channels[ch]:
+				_active_channels[ch] = true
+				return ch
+		return -1
 
 	func increment_chunk_id() -> int:
 		chunk_id += 1
@@ -283,10 +297,11 @@ class ChunkSender:
 	func send_compressed(
 		event: int, target: int, compressed_data: PackedByteArray, uncompressed_size: int
 	) -> Error:
-		if current_channel_count == MAX_CHANNELS:
+		if _cancelled:
+			return ERR_CONNECTION_ERROR
+		var channel := _acquire_channel()
+		if channel == -1:
 			return ERR_BUSY
-		var channel := current_channel_count
-		current_channel_count += 1
 
 		var size := compressed_data.size()
 
@@ -301,8 +316,12 @@ class ChunkSender:
 		send_to_socket.call(_create_chunk_header(event, target, uncompressed_size, channel))
 
 		for chunk_count in range(total_chunk_count):
-			while chunk_ids.size() >= PACKETS_PER_CHANNEL:
+			while chunk_ids.size() >= PACKETS_PER_CHANNEL and not _cancelled:
 				await chunk_recieved
+			if _cancelled:
+				chunk_recieved.disconnect(acknowledge_chunk)
+				_active_channels[channel] = false
+				return ERR_CONNECTION_ERROR
 			chunk_ids.append(chunk_id)
 
 			var chunk_data := compressed_data.slice(
@@ -316,7 +335,7 @@ class ChunkSender:
 			increment_chunk_id()
 
 		chunk_recieved.disconnect(acknowledge_chunk)
-		current_channel_count -= 1
+		_active_channels[channel] = false
 		return OK
 
 
@@ -346,11 +365,12 @@ class ChunkReceiver:
 			message_events[channel] = event
 			message_targets[channel] = target
 			message_uncompressed_sizes[channel] = uncompressed_size
-			if not messages.has(channel):
-				messages[channel] = PackedByteArray()
+			messages[channel] = PackedByteArray()
 		if flags & BinaryFlags.CHUNK_PART:
 			var chunk_id := (message.decode_u16(1) << 8) | message.decode_u8(3)
 			var channel := message.decode_u8(4)
+			if not messages.has(channel):
+				return true
 			messages[channel].append_array(message.slice(6))
 			chunk_received.emit(chunk_id)
 			if flags & BinaryFlags.CHUNK_PART_LAST:

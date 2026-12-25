@@ -184,6 +184,8 @@ func _setup_ws_peer(peer_id: int, ws: WebSocketPeer) -> void:
 
 
 func _cleanup_peer(peer_id: int) -> void:
+	if _peer_chunk_senders.has(peer_id):
+		_peer_chunk_senders[peer_id].cancel()
 	if _peer_tls.get(peer_id) != null:
 		_peer_tls[peer_id].disconnect_from_stream()
 	_peers.erase(peer_id)
