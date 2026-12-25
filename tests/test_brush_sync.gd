@@ -62,7 +62,7 @@ func test_encode_brush_update_matches_hsv_colors() -> void:
 
 
 func test_quantize_color_matches_wire_decode_for_picker_target() -> void:
-	var base := Color8(146, 76, 217, 255)
+	var base := Color.from_rgba8(146, 76, 217, 255)
 	var img := Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
 	img.set_pixel(0, 0, base)
 	var px := img.get_pixel(0, 0)

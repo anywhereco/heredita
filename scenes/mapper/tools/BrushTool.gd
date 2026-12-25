@@ -75,7 +75,7 @@ func brush_events(event: InputEvent) -> void:
 
 
 static func _quantize_color(color: Color) -> Color:
-	return Color8(
+	return Color.from_rgba8(
 		clampi(color.r8, 0, 255),
 		clampi(color.g8, 0, 255),
 		clampi(color.b8, 0, 255),
