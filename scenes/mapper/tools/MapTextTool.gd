@@ -318,16 +318,7 @@ func _pixel_margin(screen: Vector2) -> float:
 
 
 func _pixel_at(screen: Vector2) -> Vector2:
-	var camera := Map._instance.get_viewport().get_camera_3d()
-	if camera == null:
-		return Vector2.INF
-	var hit: Variant = Plane.PLANE_XZ.intersects_ray(
-		camera.project_ray_origin(screen), camera.project_ray_normal(screen)
-	)
-	if not hit is Vector3:
-		return Vector2.INF
-	var position: Vector3 = hit
-	return Map._instance.world_space_to_map_space(Vector2(position.x, position.z))
+	return Map._instance.screen_to_map_pos(screen)
 
 
 static func _straight_points(start: Vector2, end: Vector2) -> Array:

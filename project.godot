@@ -42,10 +42,6 @@ window/size/viewport_height=480
 window/stretch/aspect="ignore"
 window/vsync/vsync_mode=0
 
-[editor]
-
-movie_writer/movie_file="/home/infernity/Godot/MPMap-Redrawn/vidya.avi"
-
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/exporttime_data/plugin.cfg", "res://addons/gdUnit4/plugin.cfg", "res://addons/gdgdtoolkit/plugin.cfg", "res://addons/html5_file_dialog/plugin.cfg", "res://addons/reactive/plugin.cfg", "res://addons/setting_editor/plugin.cfg")

@@ -90,7 +90,6 @@ func setup_velocity(direction: Vector3, delta: float) -> void:
 	var clock: float
 	if direction:
 		clock = -60 if is_on_floor() else -40
-		direction *= SPEED
 	else:
 		clock = -25 if is_on_floor() else -15
 
@@ -231,17 +230,7 @@ func sort_bubbles() -> void:
 
 
 func mouse_pos_on_map() -> Vector2:
-	var mouse_position := get_viewport().get_mouse_position()  #VirtualMouse._instance.position
-	var _camera: Camera3D = camera_pivot.get_node("CameraArm/PlayerCamera")
-	# The map is at zero on the Y axis
-	var intersect: Variant = Plane.PLANE_XZ.intersects_ray(
-		_camera.project_ray_origin(mouse_position), _camera.project_ray_normal(mouse_position)
-	)
-	if intersect is not Vector3:
-		return -Vector2.INF
-	@warning_ignore("unsafe_call_argument")
-	var intersect_pos: Vector2 = Vector2(intersect.x, intersect.z)
-	return intersect_pos
+	return map.screen_to_world_pos(get_viewport().get_mouse_position())
 
 
 func _process(_delta: float) -> void:

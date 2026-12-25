@@ -105,13 +105,7 @@ static func create_from_buffer(data: PackedByteArray, format: String) -> Result:
 	return Result.ok(_map)
 	
 static func _bytes_to_image(fmt: String, buf: PackedByteArray) -> Result:
-	var buf_stream := StreamPeerBuffer.new()
-	buf_stream.data_array = buf
-	var res := Vector2i.ZERO
 	var _image := Image.new()
-	
-	if fmt in ["png", "bmp", "jpg", "jpeg", "webp"]:
-		res = ImageHeaderReader.get_reader(fmt).read_resolution(buf_stream)
 	
 	match fmt:
 		"png":
