@@ -30,10 +30,21 @@ func _ready() -> void:
 func prepare_load_full_image() -> void:
 	var http_request := HTTPRequest.new()
 	add_child(http_request)
-	_picker.loading_mutex.lock()
+	_picker.pending_loads += 1
 	http_request.request_completed.connect(self._http_request_completed_full)
 
-	http_request.request("%s/gallery/%s/image.png" % [Statics.HEREDITA_URL, id])
+	var err := http_request.request("%s/gallery/%s/image.png" % [Statics.HEREDITA_URL, id])
+	if err != OK:
+		http_request.queue_free()
+		_finish_full_load()
+
+
+func _finish_full_load() -> void:
+	_picker.pending_loads = maxi(0, _picker.pending_loads - 1)
+	if _picker.pending_loads == 0:
+		var prompt := Prompts.get_prompt_in(self)
+		if prompt != null:
+			prompt.closing_paused.value = false
 
 
 func setup(_mappicker: Node, _map_name: String, _attribution: Variant, _id: String) -> void:
@@ -83,30 +94,34 @@ func convert_to_map(item: Variant) -> MapData:
 func _http_request_completed_full(
 	result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray
 ) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		_finish_full_load()
 		return
-	if response_code != 200:
+	var loaded_image := Image.new()
+	if loaded_image.load_png_from_buffer(body) != OK:
+		_finish_full_load()
 		return
-	image = Image.new()
-	if image.load_png_from_buffer(body) != OK:
-		_picker.loading_mutex.unlock.call_deferred()
+	if _picker.current_picked != id:
+		_finish_full_load()
 		return
+	image = loaded_image
 	image.convert(Image.FORMAT_RGBA8)
 	var map_picker_button: MapPickerButton = _picker.get_parent().get_parent().get_node(
 		"MapPickerButton"
 	)
 	map_picker_button.map._set_value.call_deferred(convert_to_map(image))
 	map_picker_button.image.value = image
-	_picker.loading_mutex.unlock.call_deferred()
-	Prompts.get_prompt_in(self).closing_paused.value = false
+	_finish_full_load.call_deferred()
 
 
 func _picked() -> void:
 	if _picker.current_picked == id:
 		return
 	_picker.current_picked = id
+	var prompt := Prompts.get_prompt_in(self)
+	if prompt != null:
+		prompt.closing_paused.value = true
 	prepare_load_full_image()
-	Prompts.get_prompt_in(self).closing_paused.value = true
 	var map_picker_button: MapPickerButton = _picker.get_parent().get_parent().get_node(
 		"MapPickerButton"
 	)

@@ -5,7 +5,7 @@ const GALLERY_ITEM = preload("uid://bj8dbj28fas7r")
 @onready var placeholder: Label = $LoadingPlaceholder
 @onready var elements: HBoxContainer = $Gallery/Elements
 
-var loading_mutex := Mutex.new()
+var pending_loads := 0
 var current_picked := "blank"
 
 
