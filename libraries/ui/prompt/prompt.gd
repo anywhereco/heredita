@@ -52,9 +52,11 @@ func close() -> void:
 	Prompts.prompt_already_closed = true
 	prompt_closed.emit()
 	blur.queue_free()
-	if Prompts.prompts.size() <= 1:
-		Prompts.in_prompt = false
-	Prompts.prompts.remove_at(idx)
+	var prompt_idx := Prompts.prompts.find(self)
+	if prompt_idx != -1:
+		Prompts.prompts.remove_at(prompt_idx)
+		Prompts._update_prompt_ids()
+	Prompts.in_prompt = not Prompts.prompts.is_empty()
 
 
 func make_uncloseable() -> void:

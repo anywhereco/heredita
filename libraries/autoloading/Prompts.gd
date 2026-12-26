@@ -30,7 +30,7 @@ func new_fullscreen_prompt(force: bool = false, exclusive: bool = false) -> Resu
 	if in_prompt and exclusive and not force:
 		return Result.err(PromptCreationResult.IN_PROMPT)
 	elif in_prompt and exclusive:
-		for prompt in prompts:
+		for prompt: PromptInstance in prompts.duplicate():
 			prompt.close()
 
 	var prompt_inst := preload("res://libraries/ui/prompt/Prompt.tscn").instantiate()
@@ -46,6 +46,7 @@ func new_fullscreen_prompt(force: bool = false, exclusive: bool = false) -> Resu
 	_prompt.idx = prompts.size()
 	_prompt.z_index = 32 * prompts.size()
 	prompts.append(_prompt)
+	in_prompt = true
 	_prompt.get_parent().get_parent().name = "prompt_%d" % _prompt.idx
 	return Result.ok(_prompt)
 
@@ -68,10 +69,9 @@ func show_prompt(idx: int) -> Result:
 
 ## Closes the prompt.
 func close_prompt(idx: int) -> PromptActionResult:
-	if prompts.size() <= idx:
+	if idx < 0 or prompts.size() <= idx:
 		return PromptActionResult.NOT_IN_PROMPT
 	prompts[idx].close()
-	_update_prompt_ids()
 	return PromptActionResult.SUCCESSFUL
 
 
