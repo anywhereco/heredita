@@ -11,7 +11,8 @@ func getv(setting: String, fallback: Variant = null) -> Variant:
 	if settings.has(setting):
 		return settings.getv(setting).value
 	if fallback == null:
-		return settings_data.gets(setting).default
+		var res := settings_data.gets(setting)
+		return res.default if res != null else null
 	return fallback
 
 
@@ -55,29 +56,32 @@ func _load_settings() -> Error:
 		return err
 	for category in settings_data.categories:
 		for setting: StringName in settings_data.category_map[category]:
-			var value: Variant = config.get_value(category, setting, null)
-			if value == null:
-				var res := settings_data.gets(setting)
-				if res is SliderSetting:
-					@warning_ignore("unsafe_call_argument")
-					settings.setv(setting, ReactiveFloat.new(res.default))
-				elif res is ToggleSetting:
-					@warning_ignore("unsafe_call_argument")
-					settings.setv(setting, ReactiveBool.new(res.default))
-				elif res is DropdownSetting:
-					@warning_ignore("unsafe_call_argument")
-					settings.setv(setting, ReactiveInt.new(res.default))
+			var res := settings_data.gets(setting)
+			if res == null:
 				continue
-			if typeof(value) == TYPE_BOOL:
-				@warning_ignore("unsafe_call_argument")
-				value = ReactiveBool.new(value)
-			if typeof(value) == TYPE_FLOAT:
-				@warning_ignore("unsafe_call_argument")
-				value = ReactiveFloat.new(value)
-			if typeof(value) == TYPE_INT:
-				@warning_ignore("unsafe_call_argument")
-				value = ReactiveInt.new(value)
-			settings.setv(setting, value)
+			var value: Variant = config.get_value(category, setting, null)
+			if res is SliderSetting:
+				var slider := res as SliderSetting
+				var fval: float = float(slider.default)
+				if Verify.is_numeric(value):
+					@warning_ignore("unsafe_call_argument")
+					var raw_f := float(value)
+					if is_finite(raw_f):
+						fval = clampf(raw_f, slider.min_value, slider.max_value)
+				settings.setv(setting, ReactiveFloat.new(fval))
+			elif res is ToggleSetting:
+				var toggle := res as ToggleSetting
+				var bval: bool = bool(toggle.default) if value is not bool else (value as bool)
+				settings.setv(setting, ReactiveBool.new(bval))
+			elif res is DropdownSetting:
+				var dropdown := res as DropdownSetting
+				var ival: int = int(dropdown.default)
+				if Verify.is_numeric(value):
+					@warning_ignore("unsafe_call_argument")
+					var raw_i := float(value)
+					if is_finite(raw_i):
+						ival = clampi(int(raw_i), 0, maxi(0, dropdown.options.size() - 1))
+				settings.setv(setting, ReactiveInt.new(ival))
 			
 	return OK
 

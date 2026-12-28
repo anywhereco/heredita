@@ -88,9 +88,27 @@ static func from_json_safe(json: Dictionary) -> Calendar:
 		or (json.has("update_from_lpt") and typeof(json["update_from_lpt"]) != TYPE_BOOL)
 	):
 		return null
+	var y := int(json["year"])
 	var m := int(json["month"])
 	var d := int(json["day"])
-	if m < 0 or m >= Month.MAXIMUM or d < 1:
+	var h := int(json["hour"])
+	var min_v := int(json["minute"])
+	var sec := float(json["second"])
+	if (
+		absf(float(json["year"])) > 1_000_000_000.0
+		or float(json["month"]) != float(m)
+		or m < 0
+		or m >= Month.MAXIMUM
+		or d < 1
+		or d > days_in_month_static(m as Month, y)
+		or h < 0
+		or h > 23
+		or min_v < 0
+		or min_v > 59
+		or sec < 0.0
+		or sec >= 60.0
+		or (json.has("last_process_time") and absf(float(json["last_process_time"])) > 1e12)
+	):
 		return null
 	return from_json(json)
 
@@ -215,7 +233,8 @@ func days_in_month() -> int:
 func process(delta: float) -> void:
 	if update_from_lpt:
 		update_from_lpt = false
-		process(Time.get_unix_time_from_system() - last_process_time)
+		var elapsed := maxf(0.0, Time.get_unix_time_from_system() - last_process_time)
+		process(elapsed)
 		last_process_time = Time.get_unix_time_from_system()
 		return
 
@@ -226,16 +245,36 @@ func process(delta: float) -> void:
 
 	second += delta * factor
 
-	minute += floor(second / 60)
-	second = fmod(second, 60)
+	minute += int(floor(second / 60.0))
+	second = fposmod(second, 60.0)
+	if second >= 60.0:
+		second = 0.0
+		minute += 1
 
-	@warning_ignore("integer_division")
-	hour += minute / 60
-	minute %= 60
+	hour += int(floor(minute / 60.0))
+	minute = posmod(minute, 60)
 
-	@warning_ignore("integer_division")
-	day += floor(hour / 24)
-	hour %= 24
+	day += int(floor(hour / 24.0))
+	hour = posmod(hour, 24)
+
+	if day <= 1 - DAYS_IN_CYCLE and (year < 0 or year - YEARS_IN_CYCLE >= 1):
+		@warning_ignore("integer_division")
+		var back_cycles: int = (1 - day) / DAYS_IN_CYCLE
+		if year > 0:
+			@warning_ignore("integer_division")
+			back_cycles = mini(back_cycles, (year - 1) / YEARS_IN_CYCLE)
+		day += DAYS_IN_CYCLE * back_cycles
+		year -= YEARS_IN_CYCLE * back_cycles
+
+	while day < 1:
+		@warning_ignore("int_as_enum_without_cast")
+		month -= 1
+		if month < 0:
+			month = (Month.MAXIMUM - 1) as Month
+			year -= 1
+			if year == 0:
+				year = -1
+		day += days_in_month()
 
 	if day > DAYS_IN_CYCLE and (year >= 1 or year + YEARS_IN_CYCLE < 0):
 		@warning_ignore("integer_division")

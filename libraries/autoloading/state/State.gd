@@ -16,7 +16,7 @@ var user: PrimaryUser = null
 
 var player: Player:
 	get:
-		return room.players.getv(client.player_id) if room else null
+		return room.players.getv(client.player_id) if room and is_instance_valid(client) else null
 
 var guest_username := ""
 
@@ -46,18 +46,22 @@ func _ready() -> void:
 
 func _logout() -> void:
 	var tokenfile := FileAccess.open("user://DO_NOT_SHARE-token.txt", FileAccess.WRITE)
-	tokenfile.store_string("")
+	if tokenfile != null:
+		tokenfile.store_string("")
 	user.token = ""
 	user.initialize()
 
 
 func reset_user() -> void:
-	var token := FileAccess.get_file_as_string("user://DO_NOT_SHARE-token.txt")
+	var token := ""
+	if FileAccess.file_exists("user://DO_NOT_SHARE-token.txt"):
+		token = FileAccess.get_file_as_string("user://DO_NOT_SHARE-token.txt")
 	user = PrimaryUser.new(_http_requesting_node_for_user)
 	user.user_initialized.connect(
 		func() -> void:
 			var tokenfile := FileAccess.open("user://DO_NOT_SHARE-token.txt", FileAccess.WRITE)
-			tokenfile.store_string(user.token)
+			if tokenfile != null:
+				tokenfile.store_string(user.token)
 	)
 	if token != "":
 		user.token = token
@@ -81,5 +85,5 @@ func _refocus_callback(_args: Array) -> void:
 	if refocus_debounce > 0:
 		return
 	refocus_debounce = 60
-	if Map._instance:
+	if Map._instance and is_instance_valid(client):
 		Map._instance.resync()
