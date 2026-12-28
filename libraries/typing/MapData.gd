@@ -30,11 +30,16 @@ var created_with: String = ""
 var hmp_extras: Dictionary = {}
 
 const PACKAGE_VERSION = 6
+const MAX_SERIALIZED_BYTES := 256 * 1024 * 1024
+const MAX_IMAGE_SIDE := 16384
+const MAX_IMAGE_PIXELS := 32 * 1024 * 1024
 
 const _MAGIC_FILE_HEADER = 0x70_61_4D_50_4D_03_02_01 # 1, 2, 3, MPMap!
 
 enum FileReadErrors {
-	NOT_HEREDITA_MAP
+	NOT_HEREDITA_MAP,
+	CORRUPT_MAP_DATA,
+	IO_ERROR,
 }
 
 func package() -> Dictionary[String, Variant]:
@@ -80,11 +85,21 @@ static func is_legacy_map_buffer(data: PackedByteArray) -> bool:
 static func read_from_buffer(data: PackedByteArray) -> Result:
 	if not is_legacy_map_buffer(data):
 		return Result.err(FileReadErrors.NOT_HEREDITA_MAP)
-	var decompressed := data.slice(16).decompress(data.decode_u64(8), FileAccess.COMPRESSION_ZSTD)
-	return Result.ok(deserialize(decompressed))
+	var uncompressed_size := data.decode_u64(8)
+	if uncompressed_size < 2 or uncompressed_size > MAX_SERIALIZED_BYTES:
+		return Result.err(FileReadErrors.CORRUPT_MAP_DATA)
+	var decompressed := data.slice(16).decompress(uncompressed_size, FileAccess.COMPRESSION_ZSTD)
+	if decompressed.size() != uncompressed_size:
+		return Result.err(FileReadErrors.CORRUPT_MAP_DATA)
+	var md := deserialize(decompressed)
+	if md == null:
+		return Result.err(FileReadErrors.CORRUPT_MAP_DATA)
+	return Result.ok(md)
 	
 static func read_from_file(path: String) -> Result:
 	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return Result.err(FileReadErrors.IO_ERROR)
 	var data := file.get_buffer(file.get_length())
 	return read_from_buffer(data)
 	
@@ -139,16 +154,39 @@ static func _bytes_to_image(
 	return Result.ok(_image)
 
 static func deserialize(serialized: PackedByteArray, is_server: bool = false) -> MapData:
+	if serialized.size() < 2 or serialized.size() > MAX_SERIALIZED_BYTES:
+		return null
 	var md := MapData.new()
 	var package_version := serialized[0]
 	var s_data := serialized.slice(1)
-	var map_data: Dictionary[String, Variant] = bytes_to_var(s_data)
+	var raw_data: Variant = bytes_to_var(s_data)
+	if raw_data is not Dictionary:
+		return null
+	var map_data := raw_data as Dictionary
 	if package_version >= 0:
+		if (
+			map_data.get("image_size") is not Vector2i
+			or map_data.get("image") is not PackedByteArray
+		):
+			return null
 		var image_size: Vector2i = map_data["image_size"]
-		@warning_ignore("unsafe_call_argument")
+		@warning_ignore("integer_division")
+		if (
+			image_size.x <= 0
+			or image_size.y <= 0
+			or image_size.x > MAX_IMAGE_SIDE
+			or image_size.y > MAX_IMAGE_SIDE
+			or image_size.x > MAX_IMAGE_PIXELS / image_size.y
+		):
+			return null
+		var image_bytes := map_data["image"] as PackedByteArray
+		if image_bytes.size() != image_size.x * image_size.y * 4:
+			return null
 		md.image = Image.create_from_data(
-			image_size.x, image_size.y, false, Image.FORMAT_RGBA8, map_data["image"]
+			image_size.x, image_size.y, false, Image.FORMAT_RGBA8, image_bytes
 		)
+		if md.image == null or md.image.is_empty():
+			return null
 		if map_data.has("markings") and map_data["markings"] is Array:
 			for marking: Variant in map_data["markings"]:
 				@warning_ignore("unsafe_call_argument")

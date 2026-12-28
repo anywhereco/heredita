@@ -57,20 +57,40 @@ func _init(mpy: float, _year: int) -> void:
 	update_from_lpt = false
 
 
-## Same as the regular function, but in the case of failure throws a null
+## Same as the regular function, but in the case of failure returns null
 static func from_json_safe(json: Dictionary) -> Calendar:
+	for key: String in ["minutes_per_year", "year", "month", "day", "hour", "minute", "second", "paused"]:
+		if not json.has(key):
+			return null
 	if (
 		typeof(json["minutes_per_year"]) != TYPE_FLOAT
+		or not is_finite(float(json["minutes_per_year"]))
 		or typeof(json["year"]) not in [TYPE_FLOAT, TYPE_INT]
+		or not is_finite(float(json["year"]))
 		or typeof(json["month"]) not in [TYPE_FLOAT, TYPE_INT]
+		or not is_finite(float(json["month"]))
 		or typeof(json["day"]) not in [TYPE_FLOAT, TYPE_INT]
+		or not is_finite(float(json["day"]))
 		or typeof(json["hour"]) not in [TYPE_FLOAT, TYPE_INT]
+		or not is_finite(float(json["hour"]))
 		or typeof(json["minute"]) not in [TYPE_FLOAT, TYPE_INT]
+		or not is_finite(float(json["minute"]))
 		or typeof(json["second"]) != TYPE_FLOAT
-		or (json.has("last_process_time") and typeof(json["last_process_time"]) != TYPE_FLOAT)
+		or not is_finite(float(json["second"]))
+		or (
+			json.has("last_process_time")
+			and (
+				typeof(json["last_process_time"]) != TYPE_FLOAT
+				or not is_finite(float(json["last_process_time"]))
+			)
+		)
 		or typeof(json["paused"]) != TYPE_BOOL
 		or (json.has("update_from_lpt") and typeof(json["update_from_lpt"]) != TYPE_BOOL)
 	):
+		return null
+	var m := int(json["month"])
+	var d := int(json["day"])
+	if m < 0 or m >= Month.MAXIMUM or d < 1:
 		return null
 	return from_json(json)
 
@@ -217,23 +237,22 @@ func process(delta: float) -> void:
 	day += floor(hour / 24)
 	hour %= 24
 
-	var days_in_year := 366 if is_leap_year(year) else 365
-
-	if day > DAYS_IN_CYCLE:
+	if day > DAYS_IN_CYCLE and (year >= 1 or year + YEARS_IN_CYCLE < 0):
 		@warning_ignore("integer_division")
-		var cycles := floori(day / DAYS_IN_CYCLE)
-		day %= DAYS_IN_CYCLE
+		var cycles: int = (day - 1) / DAYS_IN_CYCLE
+		day = ((day - 1) % DAYS_IN_CYCLE) + 1
 		year += YEARS_IN_CYCLE * cycles
 
-	if day > days_in_year:
-		day -= days_in_year
-		year += 1
-		if year == 0:
-			year = 1
-		days_in_year = 366 if is_leap_year(year) else 365
-		if month > Month.FEBRUARY and is_leap_year(year):
-			# we need to compensate since we calculated 365 days but have simulated 366
-			day -= 1
+	while true:
+		var next_year := year + 1
+		if next_year == 0:
+			next_year = 1
+		var leap_ref_year := year if month <= Month.FEBRUARY else next_year
+		var year_span := 366 if is_leap_year(leap_ref_year) else 365
+		if day <= year_span:
+			break
+		day -= year_span
+		year = next_year
 
 	while day > days_in_month():
 		day -= days_in_month()
