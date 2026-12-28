@@ -22,7 +22,6 @@ var default_target_color: Color = Color(1, 1, 1)
 
 var calendar: Calendar = MapData.DEFAULT_CALENDAR.dupe()
 
-var chunk_creation_mutexes: Array[Mutex] = []
 ## Array[Array[Sprite3D]], x,y/z order
 var chunks: Array[Array] = []
 ## Array[Array[Image]], x,y/z order
@@ -48,7 +47,7 @@ var _brush_preview_chunk_origin := Vector2i(-999999, -999999)
 var _dirty_chunks: Dictionary = {}
 var _last_mouse_pos := Vector2(-1, -1)
 var _last_camera_pos := Vector3(-INF, -INF, -INF)
-var _last_camera_rot := Vector2(-INF, -INF)
+var _last_camera_rot := Vector3(-INF, -INF, -INF)
 
 var loaded := false
 
@@ -281,6 +280,7 @@ func _init() -> void:
 
 func load_from_original() -> void:
 	reset_chunks()
+	preview_plane.pixel_size = pixel_size
 	var water_size := map_space_to_world_space(Vector2.ZERO).abs() * 2
 	water.scale = Vector3(water_size.x, 1.0, water_size.y)
 	map_world_bounds = Rect2(
@@ -294,7 +294,6 @@ func reset_chunks() -> void:
 	if original_map == null:
 		original_map = load(DEFAULT_MAP_PATH) as Image
 	_dirty_chunks.clear()
-	chunk_creation_mutexes.clear()
 	chunks.clear()
 	chunk_images.clear()
 	_brush_preview_chunk_origin = Vector2i(-999999, -999999)
@@ -312,8 +311,7 @@ func reset_chunks() -> void:
 		chunk_image_array.resize(column_size)
 		chunks.append(chunk_array)
 		chunk_images.append(chunk_image_array)
-		chunk_creation_mutexes.append(Mutex.new())
-	var chunk_count := row_size * ceili(original_map_size.y / Statics.CHUNK_SIZE)
+	var chunk_count := row_size * column_size
 	var id := WorkerThreadPool.add_group_task(initialize_chunk.bind(row_size), chunk_count)
 	WorkerThreadPool.wait_for_group_task_completion(id)
 	add_chunks()
@@ -326,34 +324,31 @@ func reset_chunks() -> void:
 func initialize_chunk(index: int, row_size: int) -> void:
 	var x_idx := index % row_size
 	var y_idx := floori(index / (row_size as float))
-	#prints(index, row_size, x_idx, y_idx)
 	var x := x_idx * Statics.CHUNK_SIZE
 	var y := y_idx * Statics.CHUNK_SIZE
 	var chunk_coords := Rect2i(Vector2i(x, y), Vector2i(Statics.CHUNK_SIZE, Statics.CHUNK_SIZE))
-	var img := original_map.get_region(chunk_coords)
-	#Image.create_empty(Statics.CHUNK_SIZE, Statics.CHUNK_SIZE, false, original_map.get_format())
-	#img.blit_rect(original_map, chunk_coords, Vector2i.ZERO)
-	var chunk := Sprite3D.new()
-	chunk.texture = ImageTexture.create_from_image(img)
-	chunk.axis = Vector3.Axis.AXIS_Y
-	chunk.double_sided = false
-	@warning_ignore("integer_division")
-	var center := map_space_to_world_space(
-		Vector2(x + (Statics.CHUNK_SIZE / 2), y + (Statics.CHUNK_SIZE / 2))
-	)
-	chunk.position = Vector3(center.x, 0, center.y)
-	chunk.name = "MapChunk%d:%d" % [x_idx, y_idx]
-	chunk.pixel_size = pixel_size
-	chunk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	chunk_creation_mutexes[x_idx].lock()
-	chunks[x_idx][y_idx] = chunk
-	chunk_images[x_idx][y_idx] = img
-	chunk_creation_mutexes[x_idx].unlock()
+	chunk_images[x_idx][y_idx] = original_map.get_region(chunk_coords)
 
 
 func add_chunks() -> void:
-	for row in chunks:
-		for chunk: Sprite3D in row:
+	for x_idx in chunks.size():
+		for y_idx in chunks[x_idx].size():
+			var img: Image = chunk_images[x_idx][y_idx]
+			var x := x_idx * Statics.CHUNK_SIZE
+			var y := y_idx * Statics.CHUNK_SIZE
+			var chunk := Sprite3D.new()
+			chunk.texture = ImageTexture.create_from_image(img)
+			chunk.axis = Vector3.Axis.AXIS_Y
+			chunk.double_sided = false
+			@warning_ignore("integer_division")
+			var center := map_space_to_world_space(
+				Vector2(x + (Statics.CHUNK_SIZE / 2), y + (Statics.CHUNK_SIZE / 2))
+			)
+			chunk.position = Vector3(center.x, 0, center.y)
+			chunk.name = "MapChunk%d:%d" % [x_idx, y_idx]
+			chunk.pixel_size = pixel_size
+			chunk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			chunks[x_idx][y_idx] = chunk
 			chunk_container_node.add_child(chunk)
 
 
@@ -365,16 +360,18 @@ func _ready() -> void:
 	if not pending_markings.is_empty():
 		map_markings.set_markings(pending_markings)
 		pending_markings.clear()
+	if not pending_texts.labels.is_empty():
+		map_text.set_texts(pending_texts)
+		pending_texts = MapTextData.new()
+	if not pending_overlays.overlays.is_empty():
+		map_overlays.set_globals(pending_overlays)
+		pending_overlays = MapOverlayData.new()
 	if State.client.operator:
 		load_from_original()
 	elif _data_pending_init:
 		load_from_original()
 		_data_pending_init = false
 	preview_plane.pixel_size = pixel_size
-	if not pending_texts.labels.is_empty():
-		map_text.set_texts(pending_texts)
-	if not pending_overlays.overlays.is_empty():
-		map_overlays.set_globals(pending_overlays)
 
 
 func brightness_change(brightness: ReactiveFloat) -> void:
@@ -420,7 +417,7 @@ func update_map_pos() -> void:
 
 
 func update_brush_preview() -> void:
-	var clipped := map_space_to_world_space(Vector2i(map_pos.value))
+	var clipped := map_space_to_world_space(Vector2i(map_pos.value.floor()))
 	clipped = clipped + Vector2(pixel_size * 1 / 2, pixel_size * 1 / 2)
 	preview_plane.position = Vector3(clipped.x, 0, clipped.y)
 	MapperRoot._instance.brush._update_brush()
@@ -441,13 +438,7 @@ func update_brush_preview_material(
 
 
 func _get_brush_preview_pixel_origin() -> Vector2i:
-	var float_base_pos: Vector2 = map_pos.value - brush_shape_map.image_pixel_offset
-	var base_pos := Vector2i(float_base_pos.floor())
-	if float_base_pos.x < -(brush_shape_map.BRUSH_SIZE_MAX - 1):
-		base_pos.x += 1
-	if float_base_pos.y < -(brush_shape_map.BRUSH_SIZE_MAX - 1):
-		base_pos.y += 1
-	return base_pos
+	return Vector2i((map_pos.value - brush_shape_map.image_pixel_offset).floor())
 
 
 func _update_brush_preview_shader_map() -> void:
@@ -578,14 +569,12 @@ func _process(delta: float) -> void:
 	calendar.process(delta)
 	var mouse_pos := get_viewport().get_mouse_position()
 	var cam := player_camera
-	var cam_changed := (
-		cam.global_position != _last_camera_pos
-		or Vector2(cam.rotation.y, cam.rotation.x) != _last_camera_rot
-	)
+	var cam_rot := cam.global_rotation
+	var cam_changed := cam.global_position != _last_camera_pos or cam_rot != _last_camera_rot
 	if mouse_pos != _last_mouse_pos or cam_changed:
 		_last_mouse_pos = mouse_pos
 		_last_camera_pos = cam.global_position
-		_last_camera_rot = Vector2(cam.rotation.y, cam.rotation.x)
+		_last_camera_rot = cam_rot
 		update_map_pos()
 	if MapperRoot._instance.tool.value == MapperRoot.Tool.BRUSH:
 		if brush_preview_material == null:

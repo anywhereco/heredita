@@ -9,16 +9,14 @@
 [ext_resource type="Shader" uid="uid://dj31ahrqcgryp" path="res://scenes/mapper/player/typing_indicator.gdshader" id="7_ogm7l"]
 [ext_resource type="Texture2D" uid="uid://bvwhjauija2h7" path="res://assets/misc/typing/indicator.png" id="8_43hv6"]
 [ext_resource type="Shader" uid="uid://dq3bodo5tsafr" path="res://scenes/mapper/player/player_body.gdshader" id="9_player_body"]
-
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_hf3r0"]
-load_path = "res://.godot/imported/flag.png-b8b21934f29684412476c2c9bc299819.s3tc.ctex"
+[ext_resource type="Texture2D" uid="uid://d07780ryakfgd" path="res://assets/player/flag.png" id="10_flag"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_mxy8m"]
 resource_local_to_scene = true
 render_priority = 1
 shader = ExtResource("9_player_body")
 shader_parameter/albedo_color = Color(0.907145, 0.907145, 0.907145, 1)
-shader_parameter/albedo_texture = SubResource("CompressedTexture2D_hf3r0")
+shader_parameter/albedo_texture = ExtResource("10_flag")
 shader_parameter/face_texture = ExtResource("3_43hv6")
 shader_parameter/sun_direction = Vector3(-0.76604444, 0.6427876, 0)
 shader_parameter/sun_color = Color(1, 0.9666667, 0.9, 1)

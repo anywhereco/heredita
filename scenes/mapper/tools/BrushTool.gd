@@ -1,14 +1,16 @@
 class_name BrushTool
 extends Resource
 
+const INVALID_POS := Vector2i(-2147483648, -2147483648)
+
 var size: int = 1
 var shape: BrushShapeMap = BrushShapeMap.new()
 var is_painting: bool = false
 var paint_color: ReactiveColor = ReactiveColor.new(Color.WHITE)
 var target_color: ReactiveColor = ReactiveColor.new(Color.WHITE)
 var is_targeted: ReactiveBool = ReactiveBool.new(true)
-var _last_sent_pos := Vector2i(-INF, -INF)
-var _last_painted_pos := Vector2i(-INF, -INF)
+var _last_sent_pos := INVALID_POS
+var _last_painted_pos := INVALID_POS
 
 
 func _init() -> void:
@@ -64,8 +66,8 @@ func brush_events(event: InputEvent) -> void:
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		is_painting = true
-		_last_sent_pos = Vector2i(-INF, -INF)
-		_last_painted_pos = Vector2i(-INF, -INF)
+		_last_sent_pos = INVALID_POS
+		_last_painted_pos = INVALID_POS
 	if (
 		event is InputEventMouseButton
 		and not event.pressed
@@ -84,7 +86,7 @@ static func _quantize_color(color: Color) -> Color:
 
 
 func brush_action(
-	brush_size: int, paint: Color, target: Color, offset: Vector2 = Vector2.ZERO
+	brush_size: int, paint: Color, target: Color, offset: Vector2 = Vector2.INF
 ) -> void:
 	if not _can_paint(paint, target):
 		return
@@ -98,11 +100,11 @@ func brush_action(
 				"paint_color": [q_paint.r, q_paint.g, q_paint.b, q_paint.a],
 				"target_color": [q_target.r, q_target.g, q_target.b, q_target.a],
 				"targeted": is_targeted.value,
-				"pos": [offset.x, offset.y]
+				"pos": [offset.x, offset.y] if offset.is_finite() else [floorf(Map._instance.map_pos.value.x), floorf(Map._instance.map_pos.value.y)]
 			}
 		)
 		return
-	if offset:
+	if offset.is_finite():
 		Map._instance.set_pixels_at_maybe_targeted(
 			shape.get_vec2s(brush_size), q_paint, q_target, is_targeted.value, offset
 		)
@@ -128,8 +130,8 @@ func _update_brush() -> void:
 	Map._instance.update_brush_preview_material(
 		size, shape.get_as_image(size), _quantize_color(target_color.value), is_targeted.value, mod
 	)
-	_last_painted_pos = Vector2i(-INF, -INF)
-	_last_sent_pos = Vector2i(-INF, -INF)
+	_last_painted_pos = INVALID_POS
+	_last_sent_pos = INVALID_POS
 
 
 func _send_brush_update(pos: Vector2) -> void:
@@ -143,7 +145,15 @@ func _send_brush_update(pos: Vector2) -> void:
 
 
 func _process(_delta: float) -> void:
-	if is_painting and _can_paint(paint_color.value, target_color.value):
+	if is_painting:
+		if (
+			MapperRoot._instance.tool.value != MapperRoot.Tool.BRUSH
+			or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		):
+			is_painting = false
+			return
+		if Map._instance.pending_resync.value or not _can_paint(paint_color.value, target_color.value):
+			return
 		var cur_pos := Vector2i(Map._instance.map_pos.value.floor())
 		if cur_pos != _last_painted_pos:
 			_last_painted_pos = cur_pos

@@ -43,6 +43,8 @@ func rebuild() -> void:
 	for data: MapOverlayData in [global_data, local_data]:
 		for overlay: Dictionary in data.overlays.values():
 			var id: String = overlay["id"]
+			if data == global_data and local_data.overlays.has(id):
+				continue
 			if not sprites.has(id):
 				var image := MapOverlayData.image_from_buffer(overlay["image"] as PackedByteArray)
 				if image == null:

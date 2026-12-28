@@ -248,6 +248,8 @@ func _text_changed(id: String) -> void:
 
 
 func _send_update(details: Dictionary) -> void:
+	if Map._instance.pending_resync.value:
+		return
 	var texts := Map._instance.map_text
 	if not texts.apply_update(details):
 		if texts.data.labels.has(selected_id):
