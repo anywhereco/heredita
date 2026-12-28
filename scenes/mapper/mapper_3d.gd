@@ -33,6 +33,8 @@ func _ssao_toggled(reactive: ReactiveBool) -> void:
 func _tool_changed(reactive: ReactiveInt) -> void:
 	if reactive.value != Tool.TEXT:
 		map_text.finish_drag()
+	if reactive.value != Tool.BRUSH:
+		brush.is_painting = false
 	if reactive.value == Tool.NONE:
 		VirtualMouse._instance.set_action_tool(VirtualMouse.Action.DEFAULT)
 		pass
@@ -116,12 +118,16 @@ func binary_message_recieved(
 	event: int, player_id: int, _flags: int, details: PackedByteArray
 ) -> void:
 	if event == ISUtil.BinaryEvents.SYNC_MAP:
-		Map._instance.pending_resync.value = true
-		Map._instance.set_data(MapData.deserialize(details))
-		Map._instance.finish_resync()
+		var map_data := MapData.deserialize(details)
+		if map_data != null:
+			Map._instance.pending_resync.value = true
+			Map._instance.set_data(map_data)
+			Map._instance.finish_resync()
 	elif event == ISUtil.BinaryEvents.FORCE_RESYNC_MAP:
-		Map._instance.set_data(MapData.deserialize(details))
-		Map._instance.finish_resync()
+		var map_data := MapData.deserialize(details)
+		if map_data != null:
+			Map._instance.set_data(map_data)
+			Map._instance.finish_resync()
 	elif event == ISUtil.BinaryEvents.BRUSH_UPDATE:
 		var brush_data := ISUtil.decode_brush_update(details)
 		if not brush_data.is_empty():
@@ -136,6 +142,10 @@ func binary_message_recieved(
 			var node := PlayerBalls._instance.get_node_or_null(str(player_id))
 			if node != null:
 				node.frame_data = avatar_data
+
+
+func _exit_tree() -> void:
+	dice.disconnect_client()
 
 
 func closed() -> void:

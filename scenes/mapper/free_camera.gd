@@ -32,40 +32,45 @@ func _unhandled_input(event: InputEvent) -> void:
 		speed_label.visible = not speed_label.visible
 		return
 
-	if not active:
+	if not active or Prompts.in_prompt:
 		return
 
 	if event is InputEventMouseMotion:
 		_rotation_target.y -= event.relative.x * camera_speed
 		_rotation_target.x -= event.relative.y * camera_speed
 		_rotation_target.x = clampf(_rotation_target.x, deg_to_rad(-89), deg_to_rad(89))
-	elif event is InputEventKey and event.pressed:
-		var alt: bool = event.alt_pressed
-		match event.keycode:
-			KEY_UP:
-				if alt:
-					movement_smoothing *= 1.15
-				else:
-					camera_smoothing *= 1.15
-			KEY_DOWN:
-				if alt:
-					movement_smoothing *= 1.0 / 1.15
-				else:
-					camera_smoothing *= 1.0 / 1.15
-			KEY_RIGHT:
-				if alt:
-					camera_speed *= 1.15
-				else:
-					move_speed *= 1.15
-			KEY_LEFT:
-				if alt:
-					camera_speed *= 1.0 / 1.15
-				else:
-					move_speed *= 1.0 / 1.15
-		camera_smoothing = maxf(0.05, camera_smoothing)
-		movement_smoothing = maxf(0.05, movement_smoothing)
-		move_speed = maxf(0.1, move_speed)
-		camera_speed = maxf(0.0005, camera_speed)
+	elif event is InputEventKey:
+		if event.keycode in [KEY_I, KEY_K, KEY_J, KEY_L, KEY_U, KEY_O]:
+			get_viewport().set_input_as_handled()
+			return
+		if event.pressed and event.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+			var alt: bool = event.alt_pressed
+			match event.keycode:
+				KEY_UP:
+					if alt:
+						movement_smoothing *= 1.15
+					else:
+						camera_smoothing *= 1.15
+				KEY_DOWN:
+					if alt:
+						movement_smoothing *= 1.0 / 1.15
+					else:
+						camera_smoothing *= 1.0 / 1.15
+				KEY_RIGHT:
+					if alt:
+						camera_speed *= 1.15
+					else:
+						move_speed *= 1.15
+				KEY_LEFT:
+					if alt:
+						camera_speed *= 1.0 / 1.15
+					else:
+						move_speed *= 1.0 / 1.15
+			camera_smoothing = maxf(0.05, camera_smoothing)
+			movement_smoothing = maxf(0.05, movement_smoothing)
+			move_speed = maxf(0.1, move_speed)
+			camera_speed = maxf(0.0005, camera_speed)
+			get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
@@ -108,6 +113,8 @@ func set_active(value: bool) -> void:
 
 
 func _get_move_direction() -> Vector3:
+	if Prompts.in_prompt or get_viewport().gui_get_focus_owner() != null:
+		return Vector3.ZERO
 	var basis := player_camera.global_transform.basis
 	var dir := Vector3.ZERO
 	if Input.is_key_pressed(KEY_I):

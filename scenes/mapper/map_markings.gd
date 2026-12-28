@@ -64,7 +64,7 @@ var labels: Dictionary[String, Label3D] = {}
 		object.marking_type = data["marking_type"]
 		@warning_ignore("unsafe_call_argument")
 		object.position = ISUtil.to_vec2(data["position"]) * pixel_size
-		object.scale = data.get("scale", 1.0)
+		object.scale = clampf(float(data.get("scale", 1.0)), 0.1, 5.0)
 		object.rotation = data.get("rotation", 0.0)
 		@warning_ignore("unsafe_call_argument")
 		object.color = ISUtil.to_color(data["color"])
@@ -135,6 +135,8 @@ func apply_update(details: Dictionary) -> void:
 	if not MapData._valid_marking_id(id):
 		return
 	if op == "create":
+		if not map_objects.has(id) and map_objects.size() >= MAX_MARKINGS:
+			return
 		var object := MapObject.from_data(details, map.pixel_size)
 		if object:
 			map_objects[id] = object

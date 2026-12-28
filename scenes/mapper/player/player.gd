@@ -46,7 +46,8 @@ func _ready() -> void:
 			State.client.message_received.connect(received_message_local)
 		_local_inst = self
 	else:
-		State.client.message_received.connect(received_message)
+		if State.client:
+			State.client.message_received.connect(received_message)
 		$CameraPivot.queue_free()
 		$Name.show()
 
@@ -135,7 +136,7 @@ func _physics_process(delta: float) -> void:
 		camera_rotation = frame_data["camera_rotation"]
 		jump = frame_data["jump"]
 		frame_data = {}
-	else:
+	elif local:
 		if jump:
 			jump_new = false
 		if jump_new:
@@ -157,8 +158,17 @@ func _physics_process(delta: float) -> void:
 
 		setup_velocity(direction, delta)
 
-		var pos2: Vector2 = Vector2(position.x, position.z)
+		was_on_floor_last_frame = _on_floor
+		position += velocity * delta
+		if position.y <= 0.0:
+			position.y = 0.0
+			if velocity.y < 0.0:
+				velocity.y = 0.0
+			_on_floor = true
+		else:
+			_on_floor = false
 
+		var pos2: Vector2 = Vector2(position.x, position.z)
 		if map.loaded and map.map_world_bounds.has_area() and not map.map_world_bounds.has_point(pos2):
 			var map_size := map.map_world_bounds.size
 			if map.hwrap and map_size.x > 0.0 and not map.map_world_bounds.has_point(Vector2(position.x, map.map_world_bounds.position.y)):
@@ -172,15 +182,6 @@ func _physics_process(delta: float) -> void:
 				if local:
 					camera_pivot.move_with(old_position, position)
 
-		was_on_floor_last_frame = _on_floor
-		position += velocity * delta
-		if position.y <= 0.0:
-			position.y = 0.0
-			if velocity.y < 0.0:
-				velocity.y = 0.0
-			_on_floor = true
-		else:
-			_on_floor = false
 		if local:
 			var old_frame_data := frame_data
 			frame_data = {
@@ -234,23 +235,19 @@ func mouse_pos_on_map() -> Vector2:
 
 
 func _process(_delta: float) -> void:
+	var cam := get_tree().root.get_camera_3d()
 	if not local:
 		if PlayerMovement._local_inst != null:
 			$PlayerShape.ghost(
 				position.distance_squared_to(PlayerMovement._local_inst.position) < 0.81
 			)
-		@warning_ignore("unsafe_call_argument")
-		var name_distance: float = get_tree().root.get_camera_3d().global_position.distance_to(
-			$Name.global_position
-		)
-		$Name.pixel_size = 0.0025 * sqrt(name_distance)
-		$Name.visible = name_distance < MAX_NAME_VIEW_DISTANCE
-		$RealName.pixel_size = 0.0015 * sqrt(name_distance)
-		$RealName.visible = using_rp_name and name_distance < MAX_NAME_VIEW_DISTANCE
-	else:
-		@warning_ignore("unsafe_call_argument")
-		var name_distance: float = get_tree().root.get_camera_3d().global_position.distance_to(
-			$Name.global_position
-		)
+		if cam != null:
+			var name_distance: float = cam.global_position.distance_to($Name.global_position)
+			$Name.pixel_size = 0.0025 * sqrt(name_distance)
+			$Name.visible = name_distance < MAX_NAME_VIEW_DISTANCE
+			$RealName.pixel_size = 0.0015 * sqrt(name_distance)
+			$RealName.visible = using_rp_name and name_distance < MAX_NAME_VIEW_DISTANCE
+	elif cam != null:
+		var name_distance: float = cam.global_position.distance_to($Name.global_position)
 		$Name.pixel_size = 0.0025 * sqrt(name_distance)
 	sort_bubbles()

@@ -6,11 +6,19 @@ const COOLDOWN: float = 0.5
 var min_roll: int = 1
 var max_roll: int = 6
 var cooldown: float = 0
+var _client: InfernoSocketClient
 
 
 func _init() -> void:
 	if State.client:
-		State.client.message_received.connect(message_received)
+		_client = State.client
+		_client.message_received.connect(message_received)
+
+
+func disconnect_client() -> void:
+	if is_instance_valid(_client) and _client.message_received.is_connected(message_received):
+		_client.message_received.disconnect(message_received)
+	_client = null
 
 
 func _map_ready() -> void:
@@ -28,6 +36,8 @@ func dice_events(event: InputEvent) -> void:
 			return
 		var settings: Dictionary = {"max": max_roll, "min": min_roll}
 		var position_2: Vector2 = MapperRoot._instance.get_node("LocalPlayer").mouse_pos_on_map()
+		if not position_2.is_finite():
+			return
 		var position: Vector3 = Vector3(position_2.x, DiceBubble.HOVER, position_2.y)
 		if State.client:
 			State.client.send(
@@ -35,9 +45,7 @@ func dice_events(event: InputEvent) -> void:
 			)
 			cooldown = COOLDOWN
 		else:
-			display_result(
-				MapperRoot._instance.get_node("LocalPlayer").position as Vector3, -2, Dice.roll(settings)
-			)
+			display_result(position, -2, Dice.roll(settings))
 
 
 func message_received(event: String, player_id: int, details: Variant) -> void:
@@ -51,6 +59,8 @@ func message_received(event: String, player_id: int, details: Variant) -> void:
 
 
 func display_result(position: Vector3, player_id: int, result: DiceResult) -> void:
+	if not is_instance_valid(MapperRoot._instance):
+		return
 	var result_string: String
 	if result["outcome"] is float or result["outcome"] is int:
 		@warning_ignore("unsafe_call_argument")
