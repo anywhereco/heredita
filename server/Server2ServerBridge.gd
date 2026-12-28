@@ -62,24 +62,32 @@ func _poll_loop() -> void:
 				rooms_json[room] = controller.rooms[room].room.to_json_for_server()
 			send_event("roomlist_response", {"rooms": rooms_json})
 		"validated":
-			@warning_ignore("unsafe_call_argument")
-			token_verification.emit(
-				message.eid,
-				Result.ok(
-					UserPartial.new(
-						message.user_id, message.user, UserEnums.string_to_rank(message.rank)
+			if (
+				message.has("eid")
+				and message.has("user_id")
+				and message.has("user")
+				and message.has("rank")
+			):
+				@warning_ignore("unsafe_call_argument")
+				token_verification.emit(
+					message.eid,
+					Result.ok(
+						UserPartial.new(
+							message.user_id, message.user, UserEnums.string_to_rank(message.rank)
+						)
 					)
 				)
-			)
 		"invalid_token":
-			token_verification.emit(message.eid, Result.err(-1))
+			if message.has("eid"):
+				token_verification.emit(message.eid, Result.err(-1))
 
 
 func send_event(event: String, content: Dictionary[String, Variant]) -> int:
 	content["event"] = event
 	var eid := get_event_id()
 	content["eid"] = eid
-
+	if socket.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		return eid
 	socket.send_text(JSON.stringify(content))
 	return eid
 

@@ -22,6 +22,7 @@ var _pending_tls_timeouts: Dictionary[int, float] = {}
 var _pending_tls_error_counts: Dictionary[int, int] = {}
 var _peer_chunk_senders: Dictionary[int, ISUtil.ChunkSender] = {}
 var _peer_chunk_receivers: Dictionary[int, ISUtil.ChunkReceiver] = {}
+var _binary_allowed: Dictionary[int, bool] = {}
 
 var last_peer_id := 1
 
@@ -30,17 +31,17 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for arg in args:
 		if arg.begins_with("--server-port="):
-			PORT = int(arg.split("=")[1])
+			PORT = int(arg.split("=", true, 1)[1])
 		if arg.begins_with("--certificate-path="):
 			x509_cert = X509Certificate.new()
-			var x509_err := x509_cert.load(arg.split("=")[1])
+			var x509_err := x509_cert.load(arg.split("=", true, 1)[1])
 			if x509_err:
 				push_error("Failed to set the x509 certificate, exiting! Error code ", x509_err)
 				get_tree().quit()
 				return
 		if arg.begins_with("--private-key="):
 			private_key = CryptoKey.new()
-			var pk_err := private_key.load(arg.split("=")[1])
+			var pk_err := private_key.load(arg.split("=", true, 1)[1])
 			if pk_err:
 				push_error("Failed to set the private key, exiting! Error code ", pk_err)
 				get_tree().quit()
@@ -153,7 +154,14 @@ func close(peer_id: int, code := 1000, reason := "") -> void:
 	if peer_id in _peers:
 		_peers[peer_id].close(code, reason)
 	elif peer_id in _pending_tls:
-		_pending_tls.erase(peer_id)
+		_cleanup_pending_tls(peer_id)
+
+
+func set_peer_binary_allowed(peer_id: int, allowed: bool) -> void:
+	if allowed:
+		_binary_allowed[peer_id] = true
+	else:
+		_binary_allowed.erase(peer_id)
 
 
 func _accept_connection() -> void:
@@ -175,7 +183,7 @@ func _setup_ws_peer(peer_id: int, ws: WebSocketPeer) -> void:
 	_peers[peer_id] = ws
 	_peer_status[peer_id] = WebSocketPeer.STATE_CONNECTING
 	_peer_chunk_senders[peer_id] = ISUtil.ChunkSender.new(
-		func(data: PackedByteArray) -> void: ws.send(data)
+		func(data: PackedByteArray) -> Error: return ws.send(data)
 	)
 	_peer_chunk_receivers[peer_id] = ISUtil.ChunkReceiver.new()
 	_peer_chunk_receivers[peer_id].chunk_received.connect(
@@ -197,6 +205,7 @@ func _cleanup_peer(peer_id: int) -> void:
 	_peer_tls.erase(peer_id)
 	_peer_chunk_senders.erase(peer_id)
 	_peer_chunk_receivers.erase(peer_id)
+	_binary_allowed.erase(peer_id)
 	_cleanup_pending_tls(peer_id)
 
 
@@ -282,6 +291,8 @@ func _process(delta: float) -> void:
 						continue
 					text_data.emit(peer_id, event_dict)
 				else:
+					if not _binary_allowed.get(peer_id, false):
+						continue
 					if _peer_chunk_receivers[peer_id].handle_potential_chunked_message(packet):
 						continue
 					var data := ISUtil._parse_binary(packet)

@@ -356,7 +356,7 @@ class ChunkSender:
 	) -> Error:
 		if _cancelled:
 			return ERR_CONNECTION_ERROR
-		if compressed_data.is_empty() or uncompressed_size < 0 or uncompressed_size > MAX_UNCOMPRESSED_BYTES:
+		if compressed_data.is_empty() or uncompressed_size <= 0 or uncompressed_size > MAX_UNCOMPRESSED_BYTES:
 			return ERR_INVALID_DATA
 		var channel := _acquire_channel()
 		if channel == -1:

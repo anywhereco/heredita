@@ -25,6 +25,9 @@ func _ready() -> void:
 	ws_server.closed.connect(_closed)
 
 
+const MAX_PASSWORD_LENGTH := 128
+const MAX_PLAYER_LIMIT := 256
+
 func load_roomblocked_ips() -> void:
 	var mode := FileAccess.READ_WRITE if FileAccess.file_exists(ROOMBLOCKED_IPS_PATH) else FileAccess.WRITE_READ
 	roomblocked_ips_file = FileAccess.open(ROOMBLOCKED_IPS_PATH, mode)
@@ -32,11 +35,17 @@ func load_roomblocked_ips() -> void:
 		push_warning("Could not open %s (error %d)" % [ROOMBLOCKED_IPS_PATH, FileAccess.get_open_error()])
 		roomblocked_ips = []
 		return
-	roomblocked_ips = roomblocked_ips_file.get_as_text().split("\n", false)
+	roomblocked_ips = []
+	for line: String in roomblocked_ips_file.get_as_text().split("\n", false):
+		var trimmed := line.strip_edges()
+		if trimmed and trimmed not in roomblocked_ips:
+			roomblocked_ips.append(trimmed)
 	roomblocked_ips_file.seek_end()
 
 
 func roomblock(ip: String) -> void:
+	if ip.is_empty() or ip in roomblocked_ips:
+		return
 	roomblocked_ips.append(ip)
 	if roomblocked_ips_file != null:
 		roomblocked_ips_file.store_line(ip)
@@ -60,9 +69,15 @@ func create_room(data: Dictionary = {}, map_data: PackedByteArray = PackedByteAr
 	room.apply_details(data)
 	for key: String in data:
 		if key == "password":
-			room.password = data[key]
+			if data[key] is String:
+				room.password = (data[key] as String).left(MAX_PASSWORD_LENGTH)
 		elif key == "player_cap":
-			room.player_limit = data[key]
+			var raw_cap: Variant = data[key]
+			if Verify.is_numeric(raw_cap):
+				@warning_ignore("unsafe_call_argument")
+				var cap := float(raw_cap)
+				if is_finite(cap):
+					room.player_limit = clampi(int(cap), 1, MAX_PLAYER_LIMIT)
 	var room_server := RoomServer.new()
 	room_server.room = room
 	rooms[id] = room_server
@@ -81,7 +96,7 @@ func close_room(id: int) -> void:
 	room_server.close_room()
 
 
-func _room_find_id(room: RoomServer) -> int:
+func _room_find_id(room: RoomServer) -> Variant:
 	return rooms.find_key(room)
 
 
@@ -105,12 +120,14 @@ func _connected(peer_id: int) -> void:
 		if ws_server.peer_ip(peer_id) in roomblocked_ips:
 			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Unable to create room")
 			return
-		var msg := await _peer_messages.binary(peer_id, ISUtil.BinaryEvents.SYNC_MAP)
-		if msg.get("event") != ISUtil.BinaryEvents.SYNC_MAP:
-			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Expected a map")
-			return
 		if not json.val().has("details") or json.val()["details"] is not Dictionary:
 			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failure")
+			return
+		ws_server.set_peer_binary_allowed(peer_id, true)
+		var msg := await _peer_messages.binary(peer_id, ISUtil.BinaryEvents.SYNC_MAP)
+		ws_server.set_peer_binary_allowed(peer_id, false)
+		if msg.get("event") != ISUtil.BinaryEvents.SYNC_MAP:
+			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Expected a map")
 			return
 		@warning_ignore("unsafe_call_argument")
 		var rid := create_room(json.val()["details"], msg["data"])
