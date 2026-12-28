@@ -70,11 +70,15 @@ func receive_message(event: String, user_id: int, message: Variant) -> void:
 		add_chat_message(user_id, message as String)
 	elif event == "is2_player_join":
 		var player: Player = State.room.players.getv(message["player_id"])
-		add_message("[b]%s[/b]" % (tr("mapper/chat.player_joined") % player.username))
+		if player == null:
+			return
+		add_message("[b]%s[/b]" % (tr("mapper/chat.player_joined") % Markdown.bb_escape(player.username)))
 		log_message(tr("mapper/chat.player_joined") % player.username)
 	elif event == "is2_player_exit":
 		var player: Player = State.room.players.getv(message)
-		add_message("[b]%s[/b]" % (tr("mapper/chat.player_left") % player.username))
+		if player == null:
+			return
+		add_message("[b]%s[/b]" % (tr("mapper/chat.player_left") % Markdown.bb_escape(player.username)))
 		log_message(tr("mapper/chat.player_left") % player.username)
 	elif event == "is2_player_status_update":
 		if State.player.status.get("muted", false) and not muted_text:

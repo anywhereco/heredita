@@ -24,20 +24,46 @@ static func load_filter_lists() -> void:
 	var filters := await HTTP.request(Statics.HEREDITA_URL, "filter")
 	if filters.is_err():
 		return
-	filter_offensive = filters.val().get("offensive")
-	filter_other = filters.val().get("other")
+	var payload: Variant = filters.val()
+	if payload is not Dictionary:
+		return
+	var payload_dict := payload as Dictionary
+	var offensive: Variant = payload_dict.get("offensive", [])
+	var other: Variant = payload_dict.get("other", [])
+	filter_offensive = offensive if offensive is Array else []
+	filter_other = other if other is Array else []
 	_compile_filters()
 
 
-static func _compile_filters() -> void:
-	_compiled_offensive.clear()
-	_compiled_full.clear()
-	for word: String in filter_offensive:
-		_compiled_offensive.append(
-			RegEx.create_from_string("(?i)(?<![A-Z])%s(?:s?)(?![A-Z])" % word)
+static func _escape_regex(text: String) -> String:
+	var special := "\\.^$*+?{}[]()|"
+	var out := ""
+	for ch: String in text:
+		if ch in special:
+			out += "\\"
+		out += ch
+	return out
+
+
+static func _compile_word_list(words: Array) -> Array[RegEx]:
+	var compiled: Array[RegEx] = []
+	for entry: Variant in words:
+		if entry is not String:
+			continue
+		var word := entry as String
+		if word.is_empty():
+			continue
+		var regex := RegEx.create_from_string(
+			"(?i)(?<![A-Z])%s(?:s?)(?![A-Z])" % _escape_regex(word)
 		)
-	for word: String in filter_offensive + filter_other:
-		_compiled_full.append(RegEx.create_from_string("(?i)(?<![A-Z])%s(?:s?)(?![A-Z])" % word))
+		if regex != null:
+			compiled.append(regex)
+	return compiled
+
+
+static func _compile_filters() -> void:
+	_compiled_offensive = _compile_word_list(filter_offensive)
+	_compiled_full = _compile_word_list(filter_offensive + filter_other)
 
 
 static func grawlix(text: String) -> String:
