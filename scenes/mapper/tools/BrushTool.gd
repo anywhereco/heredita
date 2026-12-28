@@ -126,7 +126,7 @@ func _update_brush() -> void:
 	if not _can_paint(paint_color.value, target_color.value):
 		mod.a = 0.0
 	Map._instance.update_brush_preview_material(
-		size, shape.get_as_image(size), target_color.value, is_targeted.value, mod
+		size, shape.get_as_image(size), _quantize_color(target_color.value), is_targeted.value, mod
 	)
 	_last_painted_pos = Vector2i(-INF, -INF)
 	_last_sent_pos = Vector2i(-INF, -INF)
