@@ -2,11 +2,13 @@ class_name FreeCamera
 extends Node3D
 
 @export var move_speed := 8.0
-@export var camera_smoothing := 2
-@export var movement_smoothing := 2
+@export var camera_smoothing := 2.0
+@export var movement_smoothing := 2.0
 @export var camera_speed := 0.012
 
 var active := false
+
+var _saved_local_transform := Transform3D.IDENTITY
 
 var _position_current := Vector3.ZERO
 var _position_target := Vector3.ZERO
@@ -87,7 +89,11 @@ func _process(delta: float) -> void:
 
 
 func set_active(value: bool) -> void:
+	if value == active:
+		return
 	active = value
+	if active:
+		_saved_local_transform = player_camera.transform
 	player_camera.top_level = active
 	speed_label.visible = active
 	set_process(active)
@@ -97,6 +103,8 @@ func set_active(value: bool) -> void:
 		_position_target = t.origin
 		_rotation_current = t.basis.get_euler()
 		_rotation_target = t.basis.get_euler()
+	else:
+		player_camera.transform = _saved_local_transform
 
 
 func _get_move_direction() -> Vector3:
