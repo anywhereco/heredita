@@ -37,12 +37,14 @@ func _ready() -> void:
 			if x509_err:
 				push_error("Failed to set the x509 certificate, exiting! Error code ", x509_err)
 				get_tree().quit()
+				return
 		if arg.begins_with("--private-key="):
 			private_key = CryptoKey.new()
 			var pk_err := private_key.load(arg.split("=")[1])
 			if pk_err:
 				push_error("Failed to set the private key, exiting! Error code ", pk_err)
 				get_tree().quit()
+				return
 	if x509_cert == null and private_key == null:
 		if OS.has_feature("editor"):
 			print("Running without a certificate.")
@@ -53,12 +55,14 @@ func _ready() -> void:
 				"Running without a certificate, exiting! You can get around this by using a debug build."
 			)
 			get_tree().quit()
+			return
 	elif x509_cert != null and private_key != null:
 		print("We signed up in here :DDDD")
 		tlsoptions = TLSOptions.server(private_key, x509_cert)
 	else:
 		push_error("Only a private key or certificate was set, you need both. Exiting!")
 		get_tree().quit()
+		return
 
 	print(PORT)
 	var err := _tcp_server.listen(PORT)
@@ -260,18 +264,23 @@ func _process(delta: float) -> void:
 			connected.emit(peer_id)
 		_peer_status[peer_id] = peer_state
 		if peer_state == WebSocketPeer.STATE_OPEN:
-			while peer.get_available_packet_count():
+			while peer.get_available_packet_count() and peer.get_ready_state() == WebSocketPeer.STATE_OPEN:
 				var packet := peer.get_packet()
 				if peer.was_string_packet():
 					var packet_text := packet.get_string_from_utf8()
 					var event: Variant = JSON.parse_string(packet_text)
-					if ISUtil.is_event(event) == "_is2_chunk_received":
-						_peer_chunk_senders[peer_id].chunk_recieved.emit(event.details)
+					if event is not Dictionary:
 						continue
-					if ISUtil.is_event(event) == "_is2_ping":
+					var event_dict := event as Dictionary
+					if ISUtil.is_event(event_dict) == "_is2_chunk_received":
+						var details: Variant = event_dict.get("details")
+						if details is int or details is float:
+							_peer_chunk_senders[peer_id].chunk_recieved.emit(int(details))
+						continue
+					if ISUtil.is_event(event_dict) == "_is2_ping":
 						send_targeted_event(peer_id, "_is2_pong")
 						continue
-					text_data.emit(peer_id, event)
+					text_data.emit(peer_id, event_dict)
 				else:
 					if _peer_chunk_receivers[peer_id].handle_potential_chunked_message(packet):
 						continue

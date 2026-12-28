@@ -16,13 +16,19 @@ static func get_event_id() -> int:
 	return event_id
 
 
+func _configure_socket(ws: WebSocketPeer) -> void:
+	ws.outbound_buffer_size = ISUtil.BUFFER_SIZE_KB * 1024
+	ws.inbound_buffer_size = ISUtil.BUFFER_SIZE_KB * 1024
+
+
 func _init(_controller: ServerController) -> void:
 	controller = _controller
+	_configure_socket(socket)
 	print("connecting to pyserver")
 	socket.connect_to_url("ws" + Statics.HEREDITA_URL.right(-4) + "/__internal__heredita__/s2s")
 
 
-func get_msg() -> Dictionary:
+func get_msg() -> Variant:
 	var pkt := socket.get_packet().get_string_from_utf8()
 	return JSON.parse_string(pkt)
 
@@ -33,6 +39,7 @@ func poll(delta: float) -> void:
 		socket.poll()
 	elif timeout <= 0:
 		socket = WebSocketPeer.new()
+		_configure_socket(socket)
 		print("connecting to pyserver")
 		socket.connect_to_url("ws" + Statics.HEREDITA_URL.right(-4) + "/__internal__heredita__/s2s")
 		timeout = 5.0
@@ -41,7 +48,7 @@ func poll(delta: float) -> void:
 
 
 func _poll_loop() -> void:
-	var message := get_msg()
+	var message: Variant = get_msg()
 	if message is not Dictionary:
 		return
 	if not message.has("event"):
@@ -82,7 +89,7 @@ func validate_token_request(token: String) -> int:
 
 
 func new_server(room: Room, rid: int) -> void:
-	return send_event("new_room", {"room": room.to_json_for_server(), "date": room.map.calendar.primary_string(), "rid": str(rid)})
+	send_event("new_room", {"room": room.to_json_for_server(), "date": room.map.calendar.primary_string(), "rid": str(rid)})
 
 
 func _process(delta: float) -> void:

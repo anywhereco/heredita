@@ -10,7 +10,9 @@ var room: Room = null
 @onready var ws_server: WSServer = get_parent().ws_server
 @onready var _peer_messages := PeerMessages.new(ws_server)
 var connected_peers: Dictionary[int, bool] = {}  #peers that have finished making a connection
+var _pending_handshake_peers: Dictionary[int, bool] = {}
 var _peer_to_player: Dictionary[int, int] = {}
+var _pending_load_map: bool = false
 
 var tasks: Array[Task] = []
 var _map_send_queues: Dictionary[int, Array] = {}
@@ -61,6 +63,7 @@ func peer_player_id(peer_id: int) -> int:
 
 func _on_peer_close(peer_id: int) -> void:
 	_map_send_queues.erase(peer_id)
+	_pending_handshake_peers.erase(peer_id)
 	var had_peer := connected_peers.erase(peer_id)
 	var player_id := peer_player_id(peer_id)
 	_peer_to_player.erase(peer_id)
@@ -149,23 +152,38 @@ func close_room() -> void:
 	for player_id: int in room.players.keys():
 		@warning_ignore("unsafe_call_argument")
 		ws_server.close(room.players.getv(player_id).peer_id)
+	for pending_peer_id: int in _pending_handshake_peers.keys():
+		ws_server.close(pending_peer_id)
+	_pending_handshake_peers.clear()
 	queue_free()
 
 
-func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
-	if room.players.size() >= room.player_limit:
-		ws_server.close(peer_id, ISUtil.CloseCode.ROOM_FULL, "The room is at maximum capacity.")
-		return
-	if ws_server.peer_ip(peer_id) in room.banned_ips:
-		ws_server.close(peer_id, ISUtil.CloseCode.BANNED_ON_JOIN, "You are banned from this room.")
-		return
-	room.id_iterator += 1
-	var player_id := room.id_iterator
-	while room.id_iterator in room.players.keys():
-		room.id_iterator += 1
+func _abort_handshake(peer_id: int, created: bool, code: int = -1, reason: String = "") -> void:
+	_pending_handshake_peers.erase(peer_id)
+	if code != -1:
+		ws_server.close(peer_id, code, reason)
+	if created and room.close_on_empty and room.players.keys().is_empty():
+		var room_id: Variant = server_controller._room_find_id(self)
+		if room_id is int and server_controller.rooms.has(room_id):
+			server_controller.close_room(room_id as int)
 
+
+func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
+	_pending_handshake_peers[peer_id] = true
 	if created:
 		rid = _rid
+	if room.players.size() >= room.player_limit:
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.ROOM_FULL, "The room is at maximum capacity.")
+		return
+	if ws_server.peer_ip(peer_id) in room.banned_ips:
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.BANNED_ON_JOIN, "You are banned from this room.")
+		return
+	room.id_iterator += 1
+	while room.id_iterator in room.players.keys():
+		room.id_iterator += 1
+	var player_id := room.id_iterator
+
+	if created:
 		ws_server.send_targeted_event(
 			peer_id,
 			"_is2_room_info",
@@ -178,11 +196,14 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 		var attempts := 1
 		while attempts <= 5:
 			var password_json := await _peer_messages.text(peer_id)
-			if not ISUtil.valid_event_is(password_json, "_is2_password_attempt"):
-				ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failurea")
+			if not _pending_handshake_peers.has(peer_id):
+				_abort_handshake(peer_id, created)
+				return
+			if not ISUtil.valid_event_is(password_json, "_is2_password_attempt") or not password_json.val().has("details"):
+				_abort_handshake(peer_id, created, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failurea")
 				return
 			if password_json.is_err():
-				ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failure")
+				_abort_handshake(peer_id, created, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failure")
 				return
 			if password_json.val()["details"] == room.password:
 				ws_server.send_targeted_event(peer_id, "_is2_login_valid_password")
@@ -190,39 +211,55 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 			ws_server.send_targeted_event(peer_id, "_is2_login_invalid_password", 5 - attempts)
 			attempts += 1
 		if attempts > 5:
-			ws_server.close(peer_id, ISUtil.CloseCode.TOO_MANY_PASSWORD_ATTEMPTS, "Too many password attempts")
+			_abort_handshake(peer_id, created, ISUtil.CloseCode.TOO_MANY_PASSWORD_ATTEMPTS, "Too many password attempts")
 			return
 
 	ws_server.send_targeted_event(peer_id, "_is2_username")
 	var username_json := await _peer_messages.text(peer_id)
+	if not _pending_handshake_peers.has(peer_id):
+		_abort_handshake(peer_id, created)
+		return
 	var player: Player
-	if not ISUtil.valid_event_is(username_json, "_is2_username"):
-		ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failureb")
+	if (
+		not ISUtil.valid_event_is(username_json, "_is2_username")
+		or not username_json.val().has("details")
+		or username_json.val()["details"] is not String
+	):
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failureb")
 		return
 	else:
 		player = Player.new(peer_id, {username = username_json.val()["details"], logged_in = false})
 
 	if len(player.username) < 3 or len(player.username) > 20:
-		ws_server.close(peer_id, ISUtil.CloseCode.INVALID_USERNAME, "Invalid username")
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.INVALID_USERNAME, "Invalid username")
 		return
 
 	if player.username in room.taken_usernames():
-		ws_server.close(peer_id, ISUtil.CloseCode.USERNAME_IN_USE, "Username in use")
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.USERNAME_IN_USE, "Username in use")
 		return
 
 	ws_server.send_targeted_event(peer_id, "_is2_token")
 	var token_json := await _peer_messages.text(peer_id)
-	if not ISUtil.valid_event_is(token_json, "_is2_token"):
-		ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Expected a token")
+	if not _pending_handshake_peers.has(peer_id):
+		_abort_handshake(peer_id, created)
+		return
+	if not ISUtil.valid_event_is(token_json, "_is2_token") or not token_json.val().has("details"):
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.REQUEST_REJECTED, "Expected a token")
 		return
 	var token: Variant = token_json.val()["details"]
 	if token == "" or token == null:
 		player.logged_in = false
+	elif token is not String:
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.INVALID_TOKEN, "Invalid token")
+		return
 	else:
 		var eid := server_controller.bridge.validate_token_request(token as String)
 		var result := await _get_verification(eid, peer_id)
+		if not _pending_handshake_peers.has(peer_id):
+			_abort_handshake(peer_id, created)
+			return
 		if result.is_err():
-			ws_server.close(peer_id, ISUtil.CloseCode.INVALID_TOKEN, "Invalid token")
+			_abort_handshake(peer_id, created, ISUtil.CloseCode.INVALID_TOKEN, "Invalid token")
 			return
 		else:
 			player.logged_in = true
@@ -230,6 +267,17 @@ func _connected(peer_id: int, created: bool = false, _rid: int = -1) -> void:
 			@warning_ignore("unsafe_call_argument")
 			player.rank = UserEnums.variant_to_rank(result.val().rank)
 
+	if room.players.size() >= room.player_limit:
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.ROOM_FULL, "The room is at maximum capacity.")
+		return
+	if ws_server.peer_ip(peer_id) in room.banned_ips:
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.BANNED_ON_JOIN, "You are banned from this room.")
+		return
+	if player.username in room.taken_usernames():
+		_abort_handshake(peer_id, created, ISUtil.CloseCode.USERNAME_IN_USE, "Username in use")
+		return
+
+	_pending_handshake_peers.erase(peer_id)
 	if created:
 		player.operator = true
 		room.creator_ip = ws_server.peer_ip(peer_id)
@@ -283,12 +331,19 @@ func parse_event(data: Dictionary, peer_id: int) -> bool:
 			server_controller.roomblock(ip)
 			return false
 		"load_map":
-			if sender.privileged():
+			if sender.privileged() and not _pending_load_map:
+				_pending_load_map = true
 				var msg := await _peer_messages.binary(peer_id, ISUtil.BinaryEvents.FORCE_RESYNC_MAP)
+				_pending_load_map = false
 				if msg.get("event") != ISUtil.BinaryEvents.FORCE_RESYNC_MAP:
 					return false #Dude. Uncool
+				if not room.players.has(sender_id) or not (room.players.getv(sender_id) as Player).privileged():
+					return false
 				@warning_ignore("unsafe_call_argument")
-				room.map = MapData.deserialize(msg["data"], true)
+				var new_map := MapData.deserialize(msg["data"], true)
+				if new_map == null:
+					return false
+				room.map = new_map
 				send_binary_event(ISUtil.BinaryEvents.FORCE_RESYNC_MAP, msg["data"])
 			return false
 		"map_update":
@@ -399,7 +454,7 @@ func parse_event(data: Dictionary, peer_id: int) -> bool:
 			if id == NOT_VALID_PLAYER_ID or not room.players.has(id):
 				return false
 			var player: Player = room.players.getv(id)
-			if sender.privileged_over(player):
+			if sender.privileged_over(player) and player.operator:
 				player.operator = false
 				update_player_operator_status(id)
 			return false
@@ -491,6 +546,10 @@ func _binary_message(
 	elif event == ISUtil.BinaryEvents.AVATAR_UPDATE:
 		_broadcast_binary_to_others(peer_id, event, details)
 	elif event == ISUtil.BinaryEvents.OVERLAY_UPDATE:
+		var sender: Player = room.players.getv(peer_player_id(peer_id))
+		if sender == null or not sender.privileged():
+			ws_server.send_targeted_event(peer_id, "overlay_rejected")
+			return
 		if details.size() > MapOverlayData.MAX_IMAGE_BYTES + 4096:
 			ws_server.send_targeted_event(peer_id, "overlay_rejected")
 			return
