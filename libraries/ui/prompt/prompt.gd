@@ -60,6 +60,13 @@ func _unregister() -> void:
 	Prompts.in_prompt = not Prompts.prompts.is_empty()
 
 
+func _enter_tree() -> void:
+	if not _closed and idx != -1 and not Prompts.prompts.has(self):
+		Prompts.prompts.append(self)
+		Prompts._update_prompt_ids()
+		Prompts.in_prompt = true
+
+
 func _exit_tree() -> void:
 	_unregister()
 

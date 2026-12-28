@@ -214,7 +214,7 @@ func _set_game_loading_text() -> void:
 
 static func _close_prompt_after_frame(prompt: PromptInstance) -> void:
 	if is_instance_valid(prompt):
-		Prompts.close_prompt(prompt.idx)
+		prompt.close()
 
 
 func _finish_mapper_load() -> void:
