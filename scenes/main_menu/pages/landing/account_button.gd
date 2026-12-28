@@ -5,11 +5,12 @@ const LOGIN_SIGNUP_PROMPT = preload("res://scenes/main_menu/pages/landing/login_
 
 # Called when the node enters the scene tree for the first time.
 func _ready() -> void:
-	if State.user and State.user.initialized:
-		logged_in()
+	if State.user == null:
 		return
 	State.user.user_initialized.connect(logged_in)
 	State.user.failed.connect(logged_out)
+	if State.user.initialized:
+		logged_in()
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.

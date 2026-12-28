@@ -25,8 +25,9 @@ func message_received(event: String, _player_id: int, details: Variant) -> void:
 	if event == "is2_player_operator_status_update":
 		var player_id: int = details.get("player_id")
 		if player_id == State.client.player_id:
-			pause.visible = details.get("operator")
-			configure.visible = details.get("operator")
+			var priv := State.player != null and State.player.privileged()
+			pause.visible = priv
+			configure.visible = priv
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(_delta: float) -> void:

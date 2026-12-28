@@ -75,6 +75,8 @@ enum PickedImageError { OK, UNKNOWN, SVG_NOT_ACCEPTED, MAP_NOT_ACCEPTED, NOT_VAL
 
 #region Private methods
 func _map_set(map: ReactiveImage) -> void:
+	if map.value == null:
+		return
 	if not freeze_label and override_label:
 		name_label.text = tr(name_format) % map.value.resource_name
 	image_rect.texture = ImageTexture.create_from_image(map.value)
@@ -205,6 +207,8 @@ func _err_text(msg: String) -> void:
 
 func _on_file_selected_html5(file: HTML5FileHandle) -> void:
 	var res := await _file_handle_to_image(file)
+	if not is_inside_tree():
+		return
 	if res.is_err():
 		_err(res.err_code() as int)
 		return
@@ -213,7 +217,7 @@ func _on_file_selected_html5(file: HTML5FileHandle) -> void:
 
 
 func _on_file_selected(path: String) -> void:
-	var res := _bytes_to_image(path.rsplit(".", false, 1)[1], FileAccess.get_file_as_bytes(path))
+	var res := _bytes_to_image(path.get_extension().to_lower(), FileAccess.get_file_as_bytes(path))
 	if res.is_err():
 		_err(res.err_code() as int)
 		return
@@ -222,7 +226,7 @@ func _on_file_selected(path: String) -> void:
 
 
 func _file_handle_to_image(file: HTML5FileHandle) -> Result:
-	var fmt := file.name.rsplit(".", false, 1)[1]
+	var fmt := file.name.get_extension().to_lower()
 	var buf := await file.as_buffer()
 	return _bytes_to_image(fmt, buf)
 

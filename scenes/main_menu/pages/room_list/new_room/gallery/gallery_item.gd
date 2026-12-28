@@ -22,7 +22,7 @@ func _ready() -> void:
 
 	var http_request := HTTPRequest.new()
 	add_child(http_request)
-	http_request.request_completed.connect(self._http_request_completed)
+	http_request.request_completed.connect(self._http_request_completed.bind(http_request))
 
 	http_request.request("%s/gallery/%s/thumbnail.png" % [Statics.HEREDITA_URL, id])
 
@@ -31,7 +31,7 @@ func prepare_load_full_image() -> void:
 	var http_request := HTTPRequest.new()
 	add_child(http_request)
 	_picker.pending_loads += 1
-	http_request.request_completed.connect(self._http_request_completed_full)
+	http_request.request_completed.connect(self._http_request_completed_full.bind(http_request))
 
 	var err := http_request.request("%s/gallery/%s/image.png" % [Statics.HEREDITA_URL, id])
 	if err != OK:
@@ -56,8 +56,10 @@ func setup(_mappicker: Node, _map_name: String, _attribution: Variant, _id: Stri
 
 @warning_ignore("unused_parameter")
 func _http_request_completed(
-	result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray
+	result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http_request: HTTPRequest
 ) -> void:
+	if is_instance_valid(http_request):
+		http_request.queue_free()
 	if result != HTTPRequest.RESULT_SUCCESS:
 		hide()
 		return
@@ -74,7 +76,7 @@ func _http_request_completed(
 	map.texture = tex
 	map.show()
 
-	if _picker.current_picked == id:
+	if _picker.current_picked == id and image == null:
 		_picker.get_parent().get_parent().get_node("MapPickerButton").image.value = thumbnail
 
 
@@ -92,8 +94,10 @@ func convert_to_map(item: Variant) -> MapData:
 
 @warning_ignore("unused_parameter")
 func _http_request_completed_full(
-	result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray
+	result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http_request: HTTPRequest
 ) -> void:
+	if is_instance_valid(http_request):
+		http_request.queue_free()
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
 		_finish_full_load()
 		return

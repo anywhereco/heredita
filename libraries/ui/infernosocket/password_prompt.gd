@@ -16,4 +16,4 @@ func show_attempts(remaining: int) -> void:
 	attempts_label.show()
 	attempts_label.text = TranslationServer.translate_plural(
 		"network/password.attempt_remaining", "network/password.attempts_remaining", remaining
-	)
+	) % remaining

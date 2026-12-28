@@ -35,7 +35,9 @@ func _on_confirm_pressed() -> void:
 
 
 func _complete() -> void:
-	print("sending cal ", calendar.to_json())
+	if State.player == null or not State.player.privileged():
+		(get_parent() as PromptInstance).close()
+		return
 	calendar.update_from_lpt = true
 	State.client.send("calendar_sync", calendar.to_json())
 	calendar.update_from_lpt = false
@@ -44,15 +46,14 @@ func _complete() -> void:
 
 
 func _on_month_text_submitted(new_text: String, from_unfocus: bool) -> void:
-	print(new_text)
-	print(month_edit.text)
 	if new_text.is_valid_int():
 		var monthnumber := new_text.to_int()
 		monthnumber -= 1
 		if monthnumber < Calendar.Month.MAXIMUM and monthnumber >= 0:
 			calendar.month = monthnumber as Calendar.Month
 			month_edit.text = Calendar.month_string(monthnumber as Calendar.Month)
-			day_edit.grab_focus()
+			if not from_unfocus:
+				day_edit.grab_focus()
 			return
 		else:
 			month_edit.text = Calendar.month_string(calendar.month)
@@ -82,7 +83,7 @@ func _on_day_text_submitted(new_text: String, from_unfocus: bool) -> void:
 		return
 
 	var day := new_text.to_int()
-	if day > calendar.days_in_month():
+	if day < 1 or day > calendar.days_in_month():
 		day_edit.text = Calendar.get_ordinal(calendar.day)
 		return
 
@@ -232,8 +233,6 @@ func _on_minutes_per_year_text_submitted(new_text: String, _from_unfocus: bool) 
 
 
 func _on_minutes_per_year_editing_toggled(toggled_on: bool) -> void:
-	pass  # Replace with function body.
-
 	if not toggled_on:
 		_on_minutes_per_year_text_submitted(mpy_edit.text, true)
 		return

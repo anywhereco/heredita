@@ -25,8 +25,19 @@ func _init(_http: HTTPRequest = null, _token: String = "") -> void:
 	http = _http
 
 
+func is_request_in_flight() -> bool:
+	return (
+		http != null
+		and (
+			(_signup_callback.is_valid() and http.request_completed.is_connected(_signup_callback))
+			or http.request_completed.is_connected(_set_token)
+			or http.request_completed.is_connected(_set_details)
+		)
+	)
+
+
 func signup(_username: String, password: String, _email: String) -> void:
-	if _signup_callback.is_valid() and http.request_completed.is_connected(_signup_callback):
+	if is_request_in_flight():
 		return
 	_signup_callback = _signup_complete.bind(_username, password)
 	http.request_completed.connect(_signup_callback, CONNECT_ONE_SHOT)
@@ -65,20 +76,27 @@ func _signup_complete(
 
 
 func login(_username: String, _password: String) -> void:
+	if http.request_completed.is_connected(_set_token):
+		return
 	http.request_completed.connect(_set_token)
-	http.request(
+	var request_error := http.request(
 		Statics.HEREDITA_URL + "/auth/token",
 		["Content-Type: application/x-www-form-urlencoded"],
 		HTTPClient.METHOD_POST,
 		"grant_type=password&username=%s&password=%s" % [_username.uri_encode(), _password.uri_encode()]
 	)
+	if request_error != OK:
+		if http.request_completed.is_connected(_set_token):
+			http.request_completed.disconnect(_set_token)
+		failed.emit(request_error)
 
 
 @warning_ignore("unused_parameter")
 func _set_token(
 	result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray
 ) -> void:
-	http.request_completed.disconnect(_set_token)
+	if http.request_completed.is_connected(_set_token):
+		http.request_completed.disconnect(_set_token)
 	if response_code >= 300:
 		failed.emit(response_code)
 		return
@@ -106,19 +124,27 @@ func initialize() -> void:
 		initialized = false
 		failed.emit(-1) 
 		return
+	if http.request_completed.is_connected(_set_details):
+		return
 	http.request_completed.connect(_set_details)
-	http.request(
+	var request_error := http.request(
 		Statics.HEREDITA_URL + "/users/me", ["Authorization: Bearer " + token.strip_edges()]
 	)
+	if request_error != OK:
+		if http.request_completed.is_connected(_set_details):
+			http.request_completed.disconnect(_set_details)
+		failed.emit(request_error)
 
 
 @warning_ignore("unused_parameter")
 func _set_details(
 	result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray
 ) -> void:
-	http.request_completed.disconnect(_set_details)
+	if http.request_completed.is_connected(_set_details):
+		http.request_completed.disconnect(_set_details)
 	if result == HTTPRequest.RESULT_CANT_CONNECT:
 		push_warning("Cannot connect to server (is your testing server set up?)")
+		failed.emit(response_code)
 		return
 
 	var json := JSON.new()
@@ -131,7 +157,7 @@ func _set_details(
 		if full_response.get("detail") == "These credentials have expired":
 			for header: String in headers:
 				var header_split := header.split(": ", false, 1)
-				if header_split[0] == "x-username":
+				if header_split.size() >= 2 and header_split[0].to_lower() == "x-username":
 					username = header_split[1]
 			failed.emit(HTTPClient.RESPONSE_IM_A_TEAPOT)
 			return

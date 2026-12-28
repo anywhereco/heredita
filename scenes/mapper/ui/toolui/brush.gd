@@ -64,14 +64,13 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if MapperRoot._instance.tool.value != MapperRoot.Tool.BRUSH:
-		return
-
-	if event.is_action_pressed("pick_paint"):
-		paint_label.label_settings.font = PRO_650
 	if event.is_action_released("pick_paint"):
 		paint_label.label_settings.font = PRO_450
-	if event.is_action_pressed("pick_target"):
-		target_label.label_settings.font = PRO_650
 	if event.is_action_released("pick_target"):
 		target_label.label_settings.font = PRO_450
+	if MapperRoot._instance.tool.value != MapperRoot.Tool.BRUSH:
+		return
+	if event.is_action_pressed("pick_paint"):
+		paint_label.label_settings.font = PRO_650
+	if event.is_action_pressed("pick_target"):
+		target_label.label_settings.font = PRO_650

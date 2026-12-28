@@ -19,4 +19,5 @@ custom_minimum_size = Vector2(100, 0)
 layout_mode = 2
 
 [connection signal="drag_ended" from="Slider" to="." method="_slider_let_go"]
+[connection signal="drag_started" from="Slider" to="." method="_slider_drag_started"]
 [connection signal="value_changed" from="Slider" to="." method="_slider_changed"]

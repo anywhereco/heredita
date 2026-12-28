@@ -27,6 +27,10 @@ func _process(_delta: float) -> void:
 
 
 func _login_btn() -> void:
+	if State.user.is_request_in_flight():
+		return
+	if tween:
+		tween.kill()
 	tween = create_tween().set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_SINE)
 	for i in 10:
 		tween.tween_property(button, "modulate", Color(.8, .8, .8), .5)
@@ -35,26 +39,26 @@ func _login_btn() -> void:
 	tween.set_parallel(true)
 	tween.tween_callback(func() -> void: button.modulate = error_color)
 	tween.tween_property(button, "modulate", Color.WHITE, 2)
-	
-	if not State.user.user_initialized.get_connections().has({
-		"signal": State.user.user_initialized,
-		"callable": close,
-		"flags": 0
-	}):
-		print(State.user.user_initialized.get_connections())
+
+	if not State.user.user_initialized.is_connected(close):
 		State.user.user_initialized.connect(close)
+	if not State.user.failed.is_connected(callback):
+		State.user.failed.connect(callback)
 
 	State.user.login(username.text, password.text)
 
 
 func close() -> void:
-	State.user.user_initialized.disconnect(close)
-	State.user.failed.disconnect(callback)
+	if State.user.user_initialized.is_connected(close):
+		State.user.user_initialized.disconnect(close)
+	if State.user.failed.is_connected(callback):
+		State.user.failed.disconnect(callback)
 	find_parent("LoginSignupPrompt").get_parent().close()
 
 
 func callback(response_code: int) -> void:
-	tween.kill()
+	if tween:
+		tween.kill()
 	if response_code == 401:
 		button.modulate = error_color
 		username.modulate = error_color

@@ -134,7 +134,10 @@ func add_player(player_id: int) -> void:
 
 
 func remove_player(player_id: int) -> void:
-	var player_node := get_node(str(player_id))
+	var player_node := get_node_or_null(str(player_id))
+	if player_node == null:
+		return
+	remove_child(player_node)
 	player_node.queue_free()
 
 
