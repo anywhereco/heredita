@@ -51,7 +51,7 @@ func is_typing() -> void:
 		State.client.send("typing_status", 0)
 
 func send_typed_message() -> void:
-	if text_box.text:
+	if text_box.text.strip_edges():
 		send_message(text_box.text)
 		text_box.text = ""
 
@@ -81,13 +81,14 @@ func receive_message(event: String, user_id: int, message: Variant) -> void:
 		add_message("[b]%s[/b]" % (tr("mapper/chat.player_left") % Markdown.bb_escape(player.username)))
 		log_message(tr("mapper/chat.player_left") % player.username)
 	elif event == "is2_player_status_update":
-		if State.player.status.get("muted", false) and not muted_text:
+		var is_muted: bool = State.player != null and State.player.status.get("muted", false)
+		if is_muted and not muted:
 			text_box.editable = false
 			text_box.placeholder_text = tr("mapper/chat.muted")
 			muted_text = text_box.text
 			muted = true
 			text_box.text = ""
-		elif muted:
+		elif not is_muted and muted:
 			text_box.editable = true
 			text_box.placeholder_text = text_box_default_placeholder
 			text_box.text = muted_text

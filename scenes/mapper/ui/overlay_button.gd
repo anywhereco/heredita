@@ -113,6 +113,10 @@ func load_image(global: bool) -> void:
 		self, ImagePickerButton.NO_SVG_NO_MAP_FILTER,
 		ImagePickerButton.NO_SVG_NO_MAP_FILTER_WEB, "overlay"
 	)
+	if file.is_empty() or not is_inside_tree():
+		return
+	if global and (State.player == null or not State.player.privileged() or not is_instance_valid(State.client)):
+		return
 	var image := MapOverlayData.image_from_buffer(file["buffer"] as PackedByteArray, String(file["extension"]).to_lower())
 	if image == null:
 		_error("mapper/overlay.invalid_image")
@@ -136,14 +140,18 @@ func _submit(details: Dictionary, local: bool) -> void:
 		if not overlays.apply_update(details, true):
 			_error("mapper/overlay.rejected")
 		return
-	if not State.player.privileged() or _uploading:
+	if not is_instance_valid(State.client) or State.player == null or not State.player.privileged():
 		return
 	if details["op"] == "create":
+		if _uploading:
+			return
 		_uploading = true
 		var error := await State.client.chunk_sender.send(
 			ISUtil.BinaryEvents.OVERLAY_UPDATE, -1, var_to_bytes(details)
 		)
 		_uploading = false
+		if not is_inside_tree():
+			return
 		if error != OK:
 			_error("mapper/overlay.send_failed")
 		return

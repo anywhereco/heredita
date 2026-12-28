@@ -5,6 +5,7 @@ signal prompt_closed
 
 var idx := -1
 var closeable := true
+var _closed := false
 
 var closing_paused := ReactiveBool.new(false)
 var close_queued := ReactiveBool.new(false)
@@ -37,6 +38,12 @@ func _unhandled_input(_event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).keycode == KEY_F3:
+		return
+	get_viewport().set_input_as_handled()
+
+
 func _closing_paused_changed(_r: ReactiveBool) -> void:
 	if closing_paused.value:
 		return
@@ -45,18 +52,29 @@ func _closing_paused_changed(_r: ReactiveBool) -> void:
 	close()
 
 
-func close() -> void:
-	if closing_paused.value:
-		close_queued.value = true
-		return
-	Prompts.prompt_already_closed = true
-	prompt_closed.emit()
-	blur.queue_free()
+func _unregister() -> void:
 	var prompt_idx := Prompts.prompts.find(self)
 	if prompt_idx != -1:
 		Prompts.prompts.remove_at(prompt_idx)
 		Prompts._update_prompt_ids()
 	Prompts.in_prompt = not Prompts.prompts.is_empty()
+
+
+func _exit_tree() -> void:
+	_unregister()
+
+
+func close() -> void:
+	if _closed:
+		return
+	if closing_paused.value:
+		close_queued.value = true
+		return
+	_closed = true
+	Prompts.prompt_already_closed = true
+	_unregister()
+	prompt_closed.emit()
+	blur.queue_free()
 
 
 func make_uncloseable() -> void:

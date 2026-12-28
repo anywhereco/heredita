@@ -38,6 +38,16 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _size_modify_check(delta: float) -> void:
+	var focus_owner := get_viewport().gui_get_focus_owner()
+	if (
+		MapperRoot._instance.tool.value != MapperRoot.Tool.BRUSH
+		or Prompts.in_prompt
+		or focus_owner is LineEdit
+		or focus_owner is TextEdit
+	):
+		size_modify_debounce = -1
+		held_size_change_count = 0
+		return
 	if (Input.is_action_just_pressed("brush_increase") or Input.is_action_just_pressed("brush_decrease")) and size_modify_debounce == -1:
 		size_modify_debounce = DEBOUNCE_START
 	if (Input.is_action_just_released("brush_increase") or Input.is_action_just_released("brush_decrease"))\

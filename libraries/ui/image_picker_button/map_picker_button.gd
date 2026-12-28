@@ -5,6 +5,8 @@ var map := ReactiveMapData.new(null)
 
 func _on_file_selected_html5(file: HTML5FileHandle) -> void:
 	var res := await _file_handle_to_map(file)
+	if not is_inside_tree():
+		return
 	if res.is_err():
 		var code: int = res.err_code() as int
 		if code < 0:
@@ -15,6 +17,14 @@ func _on_file_selected_html5(file: HTML5FileHandle) -> void:
 	map.value = res.val()
 	image.value = res.val().image
 	_new_image(file.name)
+	_mark_local_picked()
+
+
+func _mark_local_picked() -> void:
+	if get_parent() != null and get_parent().get_parent() != null:
+		var gallery := get_parent().get_parent().find_child("Gallery", true, false)
+		if gallery is ImagePickingCoordinator:
+			(gallery as ImagePickingCoordinator).current_picked = "local"
 
 
 func _on_file_selected(path: String) -> void:
@@ -36,6 +46,7 @@ func _on_file_selected(path: String) -> void:
 	map.value = _map
 	image.value = _map.image
 	_new_image(path.get_file())
+	_mark_local_picked()
 
 
 func _file_handle_to_map(file: HTML5FileHandle) -> Result:

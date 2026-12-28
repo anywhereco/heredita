@@ -119,10 +119,10 @@ func _load_rooms(quiet: bool = false, keep_on_error: bool = false) -> void:
 			RoomTemplate.of(
 				self,
 				room_id,
-				room["name"] as String,
-				room["description"] as String,
-				room["player_count"] as int,
-				room["player_limit"] as int,
+				room.get("name", "") as String,
+				room.get("description", "") as String,
+				int(room.get("player_count", 0)),
+				int(room.get("player_limit", 0)),
 				room.get("password_protected", false) as bool,
 				year,
 				friends,
@@ -231,8 +231,10 @@ func _finish_mapper_load() -> void:
 	_loading_prompt_spinner = null
 	_loading_prompt_label = null
 	if not _buffered_map_data.is_empty():
-		Map._instance.set_data(MapData.deserialize(_buffered_map_data))
-		Map._instance.finish_resync()
+		var deserialized := MapData.deserialize(_buffered_map_data)
+		if deserialized != null:
+			Map._instance.set_data(deserialized)
+			Map._instance.finish_resync()
 	elif _pending_map != null:
 		Map._instance.set_data(_pending_map)
 	var old_scene := get_tree().current_scene
@@ -350,18 +352,21 @@ func _request_password() -> void:
 func _password_rejected(attempts_remaining: int) -> void:
 	if attempts_remaining <= 0:
 		_close_password_prompt()
-		State.client.close()
+		if is_instance_valid(State.client):
+			State.client.close()
 	elif is_instance_valid(_password_content):
 		_password_content.show_attempts(attempts_remaining)
 	else:
 		_fail_game_load(tr("network/password.rejected"))
-		State.client.close()
+		if is_instance_valid(State.client):
+			State.client.close()
 
 
 func _password_prompt_closed() -> void:
 	_password_prompt = null
 	_password_content = null
-	State.client.close()
+	if is_instance_valid(State.client):
+		State.client.close()
 
 
 func _close_password_prompt() -> void:
@@ -403,10 +408,10 @@ func _buffer_binary_data(event: int, _player_id: int, _flags: int, details: Pack
 
 func premature_close() -> void:
 	_close_password_prompt()
-	var reason := State.client.socket.get_close_code()
-	var reason_text := State.client.socket.get_close_reason()
+	var reason := State.client.socket.get_close_code() if is_instance_valid(State.client) else -1
+	var reason_text := State.client.socket.get_close_reason() if is_instance_valid(State.client) else ""
 	print("Failed to join room: %d" % reason)
-	if _game_loading and not _mapper_load_started:
+	if _game_loading and not _mapper_ready:
 		var reason_key := ISUtil.close_code_translation_key(reason)
 		var localized_reason := "" if reason_key.is_empty() else tr(reason_key)
 		if localized_reason.is_empty():

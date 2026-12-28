@@ -30,6 +30,10 @@ func _ready() -> void:
 
 func load_map() -> void:
 	var map_file := await FilePrompter.load_file(self, ImagePickerButton.NO_SVG_MAP_FILTER, ImagePickerButton.NO_SVG_MAP_FILTER_WEB, "map")
+	if map_file.is_empty() or not is_inside_tree() or not is_instance_valid(State.client):
+		return
+	if State.player == null or not State.player.privileged():
+		return
 	var map_buffer: PackedByteArray = map_file["buffer"]
 	var map_ext: String = map_file["extension"]
 	var map := MapFileIO.load_from_buffer(map_buffer, map_ext)

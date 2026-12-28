@@ -3,7 +3,6 @@ extends VBoxContainer
 var reactive_map: ReactiveMapData
 var _updating := false
 
-@onready var count: Label = $CountContainer/Count
 @onready var hwrap_check: CheckBox = $HWrapContainer/HWrapCheck
 @onready var vwrap_check: CheckBox = $VWrapContainer/VWrapCheck
 

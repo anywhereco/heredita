@@ -13,13 +13,15 @@ var current_picked := "blank"
 func _ready() -> void:
 	var http_request := HTTPRequest.new()
 	add_child(http_request)
-	http_request.request_completed.connect(self._initial_request_completed)
+	http_request.request_completed.connect(self._initial_request_completed.bind(http_request))
 	http_request.request("%s/gallery/" % Statics.HEREDITA_URL)
 
 
 func _initial_request_completed(
-	result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray
+	result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray, http_request: HTTPRequest
 ) -> void:
+	if is_instance_valid(http_request):
+		http_request.queue_free()
 	if result != HTTPRequest.RESULT_SUCCESS:
 		placeholder.text = tr("roomcreate/gallery.fail")
 		return
@@ -27,13 +29,19 @@ func _initial_request_completed(
 		placeholder.text = tr("roomcreate/gallery.fail")
 		return
 	var json: Variant = JSON.parse_string(body.get_string_from_utf8())
-	if json == null:
+	if json is not Array:
 		placeholder.text = tr("roomcreate/gallery.fail")
 		return
 	placeholder.hide()
-	var items: Array = json
-	for item_data: Dictionary in items:
+	for entry: Variant in json as Array:
+		if entry is not Dictionary:
+			continue
+		var item_data := entry as Dictionary
+		if item_data.get("name") is not String or item_data.get("id") is not String:
+			continue
+		var attribution: Variant = item_data.get("attribution")
+		if attribution != null and attribution is not String:
+			attribution = null
 		var item := GALLERY_ITEM.instantiate()
-		print(item_data)
-		item.setup(self, item_data.name, item_data.attribution, item_data.id)
+		item.setup(self, item_data["name"], attribution, item_data["id"])
 		elements.add_child(item)

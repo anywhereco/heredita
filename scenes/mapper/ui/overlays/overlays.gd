@@ -30,7 +30,9 @@ func _ready() -> void:
 	base_opacity.value = float(overlay["opacity"]) * 100.0
 	filter_mode.select(MapOverlayData.FILTER_MODES.find(overlay.get("filter", MapOverlayData.DEFAULT_FILTER)))
 	var local := overlays.local_data.overlays.has(overlay_id)
-	%Editor.visible = local or State.player.privileged()
+	var editable := local or (State.player != null and State.player.privileged())
+	%Editor.visible = editable
+	%Apply.visible = editable
 	for control: Control in [%GlobalHint, %BaseOpacityLabel, base_opacity, %Reset, %GlobalHintSeparator, %PersonalHint]:
 		control.visible = not local
 	_refresh_display()
@@ -60,9 +62,11 @@ func _overlay_changed() -> void:
 
 
 func _apply() -> void:
+	var filter_idx := filter_mode.selected
+	var filter_name: String = MapOverlayData.DEFAULT_FILTER if filter_idx < 0 else MapOverlayData.FILTER_MODES[filter_idx]
 	var details := {
 		"type": "overlay", "op": "edit", "id": overlay_id,
-		"name": overlay_name.text, "filter": MapOverlayData.FILTER_MODES[filter_mode.selected]
+		"name": overlay_name.text, "filter": filter_name
 	}
 	if not overlays.local_data.overlays.has(overlay_id):
 		base_opacity.apply()

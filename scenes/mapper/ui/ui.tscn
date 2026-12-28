@@ -730,6 +730,7 @@ text = "mapper/size"
 layout_mode = 2
 size_flags_horizontal = 4
 theme = SubResource("Theme_c8yws")
+min_value = 1.0
 value = 20.0
 
 [node name="text" parent="MenubarContainer/Bottom/LeftItems/ToolUI/VBoxContainer/ToolUIContainer" unique_id=1870294575 instance=ExtResource("36_text_ui")]
@@ -742,12 +743,11 @@ custom_minimum_size = Vector2(240, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_5rjrm")
-current_tab = 1
+current_tab = 0
 clip_tabs = false
 script = ExtResource("35_marking")
 
 [node name="Create [Z]" type="VBoxContainer" parent="MenubarContainer/Bottom/LeftItems/ToolUI/VBoxContainer/ToolUIContainer/marking" unique_id=789611511]
-visible = false
 layout_mode = 2
 alignment = 1
 metadata/_tab_index = 0
@@ -781,6 +781,7 @@ layout_mode = 2
 size_flags_horizontal = 4
 
 [node name="Delete [X]" type="VBoxContainer" parent="MenubarContainer/Bottom/LeftItems/ToolUI/VBoxContainer/ToolUIContainer/marking" unique_id=163959722]
+visible = false
 layout_mode = 2
 alignment = 1
 metadata/_tab_index = 1

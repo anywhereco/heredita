@@ -1,4 +1,4 @@
-@icon("res://types/ui/PinnedScrollContainer.svg")
+@icon("res://libraries/ui/PinnedScrollContainer.svg")
 class_name PinnedScrollContainer
 extends ScrollContainer
 
@@ -20,7 +20,7 @@ func _resized() -> void:
 func _process(_delta: float) -> void: #bit hacky but scroll containers are insufferable to deal with
 	if go_to_bottom:
 		set_deferred("scroll_vertical", get_v_scroll_bar().max_value)
-	if is_equal_approx(scroll_vertical, get_v_scroll_bar().max_value-get_v_scroll_bar().page):
+	if scroll_vertical >= int(floor(get_v_scroll_bar().max_value - get_v_scroll_bar().page)) - 1:
 		go_to_bottom = false
 
 func update_scroll_if_message() -> void:
