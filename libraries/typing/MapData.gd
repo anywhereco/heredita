@@ -18,7 +18,7 @@ var markings: Array[Dictionary] = []
 var texts := MapTextData.new()
 var overlays := MapOverlayData.new()
 
-var calendar: Calendar = DEFAULT_CALENDAR
+var calendar: Calendar = DEFAULT_CALENDAR.dupe()
 
 var pixel_size: float = DEFAULT_PIXEL_SIZE 
 
@@ -33,6 +33,7 @@ const PACKAGE_VERSION = 6
 const MAX_SERIALIZED_BYTES := 256 * 1024 * 1024
 const MAX_IMAGE_SIDE := 16384
 const MAX_IMAGE_PIXELS := 32 * 1024 * 1024
+const MAX_MARKINGS := 8192
 
 const _MAGIC_FILE_HEADER = 0x70_61_4D_50_4D_03_02_01 # 1, 2, 3, MPMap!
 
@@ -189,13 +190,17 @@ static func deserialize(serialized: PackedByteArray, is_server: bool = false) ->
 			return null
 		if map_data.has("markings") and map_data["markings"] is Array:
 			for marking: Variant in map_data["markings"]:
+				if md.markings.size() >= MAX_MARKINGS:
+					break
 				@warning_ignore("unsafe_call_argument")
 				if marking is Dictionary and _valid_serialized_marking(marking):
 					if package_version == 3:
-						if map_data.has("pixel_size") and Verify.is_numeric(map_data["pixel_size"]):
+						if map_data.has("pixel_size") and _valid_number(map_data["pixel_size"]):
 							@warning_ignore("unsafe_call_argument")
-							marking["position"][0] /= map_data["pixel_size"]
-							marking["position"][1] /= map_data["pixel_size"]
+							var v3_ps := float(map_data["pixel_size"])
+							if v3_ps > 0.0:
+								marking["position"][0] /= v3_ps
+								marking["position"][1] /= v3_ps
 					elif package_version < 3:
 						marking["position"][0] *= 32/3.0
 						marking["position"][1] *= 32/3.0
@@ -213,22 +218,18 @@ static func deserialize(serialized: PackedByteArray, is_server: bool = false) ->
 		if md.calendar == null:
 			md.calendar = DEFAULT_CALENDAR.dupe()
 	if package_version >= 3: # Pixel size
-		if map_data.has("pixel_size") and Verify.is_numeric(map_data["pixel_size"]):
+		if map_data.has("pixel_size") and _valid_number(map_data["pixel_size"]):
 			@warning_ignore("unsafe_call_argument")
-			md.pixel_size = map_data["pixel_size"]
-		if md.pixel_size == null:
-			md.pixel_size = DEFAULT_PIXEL_SIZE
+			var ps := float(map_data["pixel_size"])
+			if ps > 0.0:
+				md.pixel_size = ps
 	if package_version >= 6:
 		if map_data.has("hwrap") and map_data["hwrap"] is bool:
 			@warning_ignore("unsafe_call_argument")
 			md.hwrap = map_data["hwrap"]
-		if md.hwrap == null:
-			md.hwrap = true
 		if map_data.has("vwrap") and map_data["vwrap"] is bool:
 			@warning_ignore("unsafe_call_argument")
 			md.vwrap = map_data["vwrap"]
-		if md.vwrap == null:
-			md.vwrap = false
 	if map_data.get("created_with") is String:
 		md.created_with = map_data["created_with"]
 	if map_data.get("hmp_extras") is Dictionary:
@@ -366,6 +367,8 @@ func apply_marking_update(details: Dictionary) -> bool:
 		@warning_ignore("unsafe_call_argument")
 		var existing_idx := _marking_index(id)
 		if existing_idx == -1:
+			if markings.size() >= MAX_MARKINGS:
+				return false
 			markings.append(marking)
 		else:
 			markings[existing_idx] = marking
@@ -412,7 +415,9 @@ func set_pixels_at_targeted(
 	var ox := int(offset.x)
 	var oy := int(offset.y)
 	var player_pixels: PackedInt32Array = map_player_pixels.get(peer, PackedInt32Array())
-	var pixels_added := false
+	if map_player_pixels.has(peer):
+		# Detach from dictionary so append() mutates in place instead of copying via CoW.
+		map_player_pixels.erase(peer)
 	for pos in positions:
 		var px := int(pos.x) + ox
 		var py := int(pos.y) + oy
@@ -425,9 +430,8 @@ func set_pixels_at_targeted(
 				map_last_color[index] = img_color.to_rgba32()
 				map_last_painter[index] = peer
 				player_pixels.append(index)
-				pixels_added = true
 			image.set_pixel(px, py, color)
-	if pixels_added:
+	if not player_pixels.is_empty():
 		map_player_pixels[peer] = player_pixels
 
 func set_pixels_at(
@@ -438,7 +442,9 @@ func set_pixels_at(
 	var ox := int(offset.x)
 	var oy := int(offset.y)
 	var player_pixels: PackedInt32Array = map_player_pixels.get(peer, PackedInt32Array())
-	var pixels_added := false
+	if map_player_pixels.has(peer):
+		# Detach from dictionary so append() mutates in place instead of copying via CoW.
+		map_player_pixels.erase(peer)
 	for pos in positions:
 		var px := int(pos.x) + ox
 		var py := int(pos.y) + oy
@@ -451,9 +457,8 @@ func set_pixels_at(
 				map_last_color[index] = img_color.to_rgba32()
 				map_last_painter[index] = peer
 				player_pixels.append(index)
-				pixels_added = true
 			image.set_pixel(px, py, color)
-	if pixels_added:
+	if not player_pixels.is_empty():
 		map_player_pixels[peer] = player_pixels
 
 func set_pixels_at_maybe_targeted(

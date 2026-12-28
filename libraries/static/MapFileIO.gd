@@ -228,7 +228,9 @@ static func load_from_buffer(buffer: PackedByteArray, format_hint: String = "") 
 		if legacy.is_err():
 			return Result.err(LoadError.INVALID_FORMAT)
 		return Result.ok(legacy.val())
-	var img_res := MapData._bytes_to_image(fmt, buffer)
+	var img_res := MapData._bytes_to_image(
+		fmt, buffer, Vector2i(MapData.MAX_IMAGE_SIDE, MapData.MAX_IMAGE_SIDE), MapData.MAX_IMAGE_PIXELS
+	)
 	if img_res.is_ok():
 		var md := MapData.new()
 		md.image = img_res.val()

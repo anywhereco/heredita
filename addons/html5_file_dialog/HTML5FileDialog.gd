@@ -9,6 +9,8 @@ class_name HTML5FileDialog
 
 ## Emitted after calling `show()`. May incorrectly emit if there has not been sufficient browser interaction from the user when `show` is called.
 signal shown
+## Emitted when the file dialog is cancelled without selecting any files.
+signal canceled
 
 ## One file selected. Only triggers with the "Open File" file mode
 signal file_selected(file: HTML5FileHandle)
@@ -74,6 +76,7 @@ if (window.html5filedialoginterface == null) {
 			}
 		
 			input.addEventListener('change', window.html5filedialoginterface.onchanged)
+			input.addEventListener('cancel', window.html5filedialoginterface.onchanged)
 			window.html5filedialoginterface.callbacks[''+id] = callback;
 			root.appendChild(input);
 			
@@ -83,6 +86,7 @@ if (window.html5filedialoginterface == null) {
 		},
 
 		deregister_dialog: function(id) {
+			delete window.html5filedialoginterface.callbacks[''+id];
 			let input = document.getElementById('html5filedialog-'+id);
 			if (input != null) {
 				console.log("HTML5FileDialog: deregistering "+id);
@@ -150,6 +154,9 @@ func _on_js_callback(files):
 	var out: Array[HTML5FileHandle] = []
 	for file in files:
 		out.append(HTML5FileHandle.new(file))
+	if out.is_empty():
+		canceled.emit()
+		return
 
 	match file_mode:
 		FileMode.OPEN_FILE:

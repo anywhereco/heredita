@@ -86,6 +86,48 @@ func test_calendar_from_json_safe_rejects_malformed() -> void:
 	bad_nan["minutes_per_year"] = NAN
 	assert_object(Calendar.from_json_safe(bad_nan)).is_null()
 
+	var bad_huge_sec := base.duplicate()
+	bad_huge_sec["second"] = 1e30
+	assert_object(Calendar.from_json_safe(bad_huge_sec)).is_null()
+
+	var bad_huge_day := base.duplicate()
+	bad_huge_day["day"] = 1_000_000
+	assert_object(Calendar.from_json_safe(bad_huge_day)).is_null()
+
+	# Clock skew (negative delta / negative second) must not drift backwards indefinitely
+	var skew := Calendar.new(Calendar.MPY_TO_SPS, 2024)
+	skew.month = Calendar.Month.JANUARY
+	skew.day = 2
+	skew.hour = 0
+	skew.minute = 0
+	skew.second = 1.0
+	skew.process(-2.0)
+	assert_float(skew.second).is_greater_equal(0.0)
+	assert_float(skew.second).is_less(60.0)
+	assert_int(skew.minute).is_equal(59)
+	assert_int(skew.hour).is_equal(23)
+	assert_int(skew.day).is_equal(1)
+	skew.process(1.0)
+	assert_float(skew.second).is_equal_approx(0.0, 0.001)
+	assert_int(skew.minute).is_equal(0)
+	assert_int(skew.hour).is_equal(0)
+	assert_int(skew.day).is_equal(2)
+
+	# Negative delta crossing the 1st of January must borrow from the previous year
+	var year_borrow := Calendar.new(Calendar.MPY_TO_SPS, 2024)
+	year_borrow.month = Calendar.Month.JANUARY
+	year_borrow.day = 1
+	year_borrow.hour = 0
+	year_borrow.minute = 0
+	year_borrow.second = 0.0
+	year_borrow.process(-2.0)
+	assert_int(year_borrow.year).is_equal(2023)
+	assert_int(year_borrow.month).is_equal(Calendar.Month.DECEMBER)
+	assert_int(year_borrow.day).is_equal(31)
+	assert_int(year_borrow.hour).is_equal(23)
+	assert_int(year_borrow.minute).is_equal(59)
+	assert_float(year_borrow.second).is_equal_approx(58.0, 0.001)
+
 
 func test_mapdata_deserialize_and_header_validation() -> void:
 	assert_object(MapData.deserialize(PackedByteArray())).is_null()
@@ -108,6 +150,47 @@ func test_mapdata_deserialize_and_header_validation() -> void:
 	assert_bool(bomb_res.is_err()).is_true()
 
 	assert_bool(MapData.read_from_file("res://does_not_exist.map").is_err()).is_true()
+
+	# Non-positive / non-finite pixel_size falls back to DEFAULT_PIXEL_SIZE
+	for bad_ps: Variant in [0.0, -1.0, NAN, INF]:
+		var ps_bytes := var_to_bytes({
+			"image_size": Vector2i(1, 1),
+			"image": PackedByteArray([255, 255, 255, 255]),
+			"pixel_size": bad_ps,
+		})
+		ps_bytes.insert(0, MapData.PACKAGE_VERSION)
+		var ps_md := MapData.deserialize(ps_bytes)
+		assert_object(ps_md).is_not_null()
+		assert_float(ps_md.pixel_size).is_equal(MapData.DEFAULT_PIXEL_SIZE)
+
+	# New MapData instances must not alias the static DEFAULT_CALENDAR
+	var md_a := MapData.new()
+	var md_b := MapData.new()
+	assert_bool(md_a.calendar != MapData.DEFAULT_CALENDAR).is_true()
+	assert_bool(md_a.calendar != md_b.calendar).is_true()
+
+	# Plain-image import rejects oversized PNG dimensions before decompressing
+	var huge_png := PackedByteArray()
+	huge_png.resize(24)
+	huge_png[0] = 0x89
+	huge_png[1] = 0x50
+	huge_png[2] = 0x4E
+	huge_png[3] = 0x47
+	huge_png[4] = 0x0D
+	huge_png[5] = 0x0A
+	huge_png[6] = 0x1A
+	huge_png[7] = 0x0A
+	huge_png[11] = 13
+	huge_png[12] = 0x49
+	huge_png[13] = 0x48
+	huge_png[14] = 0x44
+	huge_png[15] = 0x52
+	huge_png.encode_u32(16, 0)
+	huge_png[18] = 0x4E
+	huge_png[19] = 0x20
+	huge_png[22] = 0x4E
+	huge_png[23] = 0x20
+	assert_bool(MapFileIO.load_from_buffer(huge_png, "png").is_err()).is_true()
 
 
 func test_hmp_rejects_oversized_png_dimensions() -> void:

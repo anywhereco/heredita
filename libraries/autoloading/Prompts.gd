@@ -39,6 +39,7 @@ func new_fullscreen_prompt(force: bool = false, exclusive: bool = false) -> Resu
 		ui = override_ui
 
 	if ui == null:
+		prompt_inst.free()
 		return Result.err(PromptCreationResult.NO_SUITABLE_UI)
 
 	ui.add_child(prompt_inst)
@@ -55,6 +56,8 @@ func new_fullscreen_prompt(force: bool = false, exclusive: bool = false) -> Resu
 func hide_prompt(idx: int) -> Result:
 	if not in_prompt:
 		return Result.err(PromptActionResult.NOT_IN_PROMPT)
+	if idx < 0 or idx >= prompts.size():
+		return Result.err(PromptActionResult.INDEX_INVALID)
 	prompts[idx].hide_prompt()
 	return Result.ok(prompts[idx])
 
@@ -63,6 +66,8 @@ func hide_prompt(idx: int) -> Result:
 func show_prompt(idx: int) -> Result:
 	if not in_prompt:
 		return Result.err(PromptActionResult.NOT_IN_PROMPT)
+	if idx < 0 or idx >= prompts.size():
+		return Result.err(PromptActionResult.INDEX_INVALID)
 	prompts[idx].show_prompt()
 	return Result.ok(prompts[idx])
 
@@ -88,10 +93,13 @@ func _update_prompt_ids() -> void:
 			prompts.remove_at(idx)
 	for idx in range(prompts.size()):
 		prompts[idx].idx = idx
+		prompts[idx].z_index = 32 * idx
 
 
 ## Will return null in the case of the node not being in a prompt.
 func get_prompt_in(node: Node) -> PromptInstance:
+	if not node.is_inside_tree():
+		return null
 	var parents: Array[Node] = []
 	var current_node: Node = node.get_parent()
 

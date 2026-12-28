@@ -34,6 +34,8 @@ func _ready() -> void:
 
 
 func _calculate_true_scale() -> float:
+	if root_window.size.x <= 0 or root_window.size.y <= 0:
+		return scale.value if scale != null else 1.0
 	var max_fit_scale_x := root_window.size.x / DEFAULT_VIEWPORT_SIZE.x
 	var max_fit_scale_y := root_window.size.y / DEFAULT_VIEWPORT_SIZE.y
 	var max_fit_scale := minf(max_fit_scale_x, max_fit_scale_y)
