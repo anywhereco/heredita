@@ -51,9 +51,12 @@ func new_room_id() -> int:
 
 
 func create_room(data: Dictionary = {}, map_data: PackedByteArray = PackedByteArray()) -> int:
+	var deserialized := MapData.deserialize(map_data, true)
+	if deserialized == null:
+		return -1
 	var id := new_room_id()
 	var room := Room.new()
-	room.map = MapData.deserialize(map_data, true)
+	room.map = deserialized
 	room.apply_details(data)
 	for key: String in data:
 		if key == "password":
@@ -68,8 +71,14 @@ func create_room(data: Dictionary = {}, map_data: PackedByteArray = PackedByteAr
 
 
 func close_room(id: int) -> void:
-	rooms[id].close_room()
+	if not rooms.has(id):
+		return
+	var room_server := rooms[id]
 	rooms.erase(id)
+	for peer_id: int in peer_rooms.keys():
+		if peer_rooms[peer_id] == id:
+			peer_rooms.erase(peer_id)
+	room_server.close_room()
 
 
 func _room_find_id(room: RoomServer) -> int:
@@ -80,6 +89,9 @@ func _connected(peer_id: int) -> void:
 	ws_server.send_targeted_event(peer_id, "_is2_handshake")
 	var json := await _peer_messages.text(peer_id)
 	if ISUtil.valid_event_is(json, "_is2_room_info"):
+		if not json.val().has("details") or not Verify.is_numeric(json.val()["details"]):
+			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failure")
+			return
 		@warning_ignore("unsafe_call_argument")
 		var rid := int(json.val()["details"])
 		if not rooms.has(rid):
@@ -97,8 +109,14 @@ func _connected(peer_id: int) -> void:
 		if msg.get("event") != ISUtil.BinaryEvents.SYNC_MAP:
 			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Expected a map")
 			return
+		if not json.val().has("details") or json.val()["details"] is not Dictionary:
+			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failure")
+			return
 		@warning_ignore("unsafe_call_argument")
 		var rid := create_room(json.val()["details"], msg["data"])
+		if rid == -1:
+			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Invalid map data")
+			return
 		peer_rooms[peer_id] = rid
 		var r := rooms[rid]
 		r._connected(peer_id, true, rid)
@@ -108,7 +126,11 @@ func _connected(peer_id: int) -> void:
 
 func _text_data(peer_id: int, data: Dictionary) -> void:
 	if peer_id in peer_rooms:
-		rooms[peer_rooms[peer_id]]._text_data(peer_id, data)
+		var rid := peer_rooms[peer_id]
+		if not rooms.has(rid):
+			peer_rooms.erase(peer_id)
+			return
+		rooms[rid]._text_data(peer_id, data)
 	else:
 		var data_json := Result.ok(data)
 		if not (
@@ -122,7 +144,11 @@ func _binary_message(
 	peer_id: int, event: int, player_id: int, flags: int, details: PackedByteArray
 ) -> void:
 	if peer_id in peer_rooms:
-		rooms[peer_rooms[peer_id]]._binary_message(peer_id, event, player_id, flags, details)
+		var rid := peer_rooms[peer_id]
+		if not rooms.has(rid):
+			peer_rooms.erase(peer_id)
+			return
+		rooms[rid]._binary_message(peer_id, event, player_id, flags, details)
 	else:
 		if not event in ISUtil.BinaryEvents.values():  # TODO probably needs to be only the map events
 			ws_server.close(peer_id, ISUtil.CloseCode.REQUEST_REJECTED, "Protocol failurec")
@@ -130,5 +156,7 @@ func _binary_message(
 
 func _closed(peer_id: int, code: int, reason: String) -> void:
 	if peer_id in peer_rooms:
-		rooms[peer_rooms[peer_id]]._closed(peer_id, code, reason)
+		var rid := peer_rooms[peer_id]
 		peer_rooms.erase(peer_id)
+		if rooms.has(rid):
+			rooms[rid]._closed(peer_id, code, reason)
