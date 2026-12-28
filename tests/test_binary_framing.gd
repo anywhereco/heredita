@@ -80,3 +80,4 @@ func test_chunk_sender_rejects_empty_and_propagates_send_errors() -> void:
 	var compressed := PackedByteArray([1, 2, 3, 4]).compress(ISUtil.COMPRESSION_MODE)
 	assert_int(await failing.send_compressed(0, 0, compressed, 4)).is_equal(ERR_OUT_OF_MEMORY)
 	assert_bool(failing._active_channels[0]).is_false()
+	assert_int(await sender.send_compressed(0, 0, compressed, 0)).is_equal(ERR_INVALID_DATA)

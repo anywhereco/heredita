@@ -82,7 +82,7 @@ func taken_usernames() -> Array[String]:
 func player_info() -> Dictionary:
 	var l := {}
 	for player_id: int in players.keys():
-		l[player_id] = players.getv(player_id).get_info()
+		l[player_id] = players.getv(player_id).get_client_info()
 	return l
 
 

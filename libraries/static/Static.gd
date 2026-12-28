@@ -18,9 +18,9 @@ static func initialize() -> void:
 	var user_args := OS.get_cmdline_user_args()
 	S2S_KEY = OS.get_environment("HEREDITA_S2S_KEY")
 	for i in range(user_args.size()):
-		if user_args[i].contains("--heredita-url="):
-			HEREDITA_URL = user_args[i].split("=")[1]
-		if user_args[i].contains("--gameserver-url="):
-			SERVER_URL = user_args[i].split("=")[1]
-		if user_args[i].contains("--s2s-key="):
-			S2S_KEY = user_args[i].split("=")[1]
+		if user_args[i].begins_with("--heredita-url="):
+			HEREDITA_URL = user_args[i].split("=", true, 1)[1]
+		if user_args[i].begins_with("--gameserver-url="):
+			SERVER_URL = user_args[i].split("=", true, 1)[1]
+		if user_args[i].begins_with("--s2s-key="):
+			S2S_KEY = user_args[i].split("=", true, 1)[1]

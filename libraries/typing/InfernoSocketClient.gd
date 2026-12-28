@@ -62,7 +62,7 @@ func _init(
 		operator = true
 	creating_room = creating
 	creating_map = map
-	chunk_sender = ISUtil.ChunkSender.new(func(data: PackedByteArray) -> void: socket.send(data))
+	chunk_sender = ISUtil.ChunkSender.new(func(data: PackedByteArray) -> Error: return socket.send(data))
 	chunk_reciever = ISUtil.ChunkReceiver.new()
 	chunk_reciever.chunk_received.connect(func(id: int) -> void: send("_is2_chunk_received", id))
 	chunk_reciever.chunked_message.connect(
@@ -78,6 +78,7 @@ func _ready() -> void:
 	var err := self.connect_to_url(websocket_url)
 	if err != OK:
 		print("Unable to connect")
+		chunk_sender.cancel()
 		loading_status_updated.emit({"failed": true, "message": tr("network/status.connect_failed")})
 		set_process(false)
 
@@ -144,6 +145,7 @@ func get_message_raw() -> Variant:
 
 
 func close(code: int = 1000, reason: String = "") -> void:
+	chunk_sender.cancel()
 	socket.close(code, reason)
 	last_state = socket.get_ready_state()
 
@@ -184,6 +186,7 @@ func poll() -> void:
 			loading_status_updated.emit({"message": tr("network/status.connected_waiting")})
 			connected_to_server.emit()
 		elif state == socket.STATE_CLOSED:
+			chunk_sender.cancel()
 			loading_status_updated.emit({"message": tr("network/connection.closed")})
 			connection_closed.emit()
 	while socket.get_ready_state() != socket.STATE_CLOSED and socket.get_available_packet_count():
@@ -198,6 +201,8 @@ func _poll_loop() -> void:
 		if message_res.is_err():
 			return
 
+		if message_res.val() is not Dictionary:
+			return
 		_poll_string(message_res.val() as Dictionary)
 	else:
 		if message_raw == null:
@@ -218,7 +223,9 @@ func _poll_string(message: Dictionary) -> void:
 			return
 		match message["event"]:
 			"_is2_chunk_received":
-				chunk_sender.chunk_recieved.emit(message.get("details", 0))
+				var ack_id: Variant = message.get("details")
+				if ack_id is int or ack_id is float:
+					chunk_sender.chunk_recieved.emit(int(ack_id))
 			"_is2_handshake":
 				print("handshake")
 				if creating_room:

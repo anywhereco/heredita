@@ -31,6 +31,12 @@ func get_info() -> Dictionary:
 	}
 
 
+func get_client_info() -> Dictionary:
+	var info := get_info()
+	info["status"] = status
+	return info
+
+
 func admin_privileged() -> bool:
 	return rank >= UserEnums.Rank.ADMIN
 
