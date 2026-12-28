@@ -4,6 +4,9 @@ const BUFFER_SIZE_KB: int = 2048
 const LARGE_PACKET_BUDGET: int = (BUFFER_SIZE_KB * 1024) - 65536
 const MAX_CHANNELS: int = 2
 const PACKETS_PER_CHANNEL: int = 4
+const MAX_UNCOMPRESSED_BYTES: int = 256 * 1024 * 1024
+const MAX_COMPRESSED_CHANNEL_BYTES: int = 128 * 1024 * 1024
+const CHUNK_ACK_TIMEOUT_MS: int = 30_000
 const COMPRESSION_MODE := FileAccess.COMPRESSION_ZSTD
 
 enum BinaryFlags {
@@ -224,21 +227,37 @@ static func test_flags(flags: int, test: int) -> bool:
 
 
 static func message_is_chunking_related(message: PackedByteArray) -> bool:
+	if message.is_empty():
+		return false
 	var flags := message.decode_u8(0)
-	return flags & (BinaryFlags.CHUNK_START_HEADER | BinaryFlags.CHUNK_PART)
+	return bool(flags & (BinaryFlags.CHUNK_START_HEADER | BinaryFlags.CHUNK_PART))
+
+
+static func _invalid_binary_packet() -> Dictionary:
+	return {"event": -1, "uid": -1, "flags": 0, "data": PackedByteArray()}
 
 
 static func _parse_binary(message: PackedByteArray) -> Dictionary:
+	if message.size() < 5:
+		return _invalid_binary_packet()
 	var flags := message.decode_u8(0)
 	var event := message.decode_u16(1)
 	var uid := message.decode_s16(3)
-	var header_size := 5 + (4 if test_flags(flags, BinaryFlags.COMPRESSED) else 0)
+	var is_compressed := test_flags(flags, BinaryFlags.COMPRESSED)
+	var header_size := 5 + (4 if is_compressed else 0)
+	if message.size() < header_size:
+		return _invalid_binary_packet()
 	var data := message.slice(header_size)
-	var offset := 5
-	if test_flags(flags, BinaryFlags.COMPRESSED):
-		var compression_size := message.decode_u32(offset)
-		offset += 4
-		data = data.decompress(compression_size, COMPRESSION_MODE)
+	if is_compressed:
+		var compression_size := message.decode_u32(5)
+		if compression_size > MAX_UNCOMPRESSED_BYTES:
+			return _invalid_binary_packet()
+		if compression_size == 0:
+			data = PackedByteArray()
+		else:
+			data = data.decompress(compression_size, COMPRESSION_MODE)
+			if data.size() != compression_size:
+				return _invalid_binary_packet()
 	return {"event": event, "uid": uid, "flags": flags, "data": data}
 
 
@@ -337,6 +356,8 @@ class ChunkSender:
 	) -> Error:
 		if _cancelled:
 			return ERR_CONNECTION_ERROR
+		if compressed_data.is_empty() or uncompressed_size < 0 or uncompressed_size > MAX_UNCOMPRESSED_BYTES:
+			return ERR_INVALID_DATA
 		var channel := _acquire_channel()
 		if channel == -1:
 			return ERR_BUSY
@@ -348,14 +369,47 @@ class ChunkSender:
 
 		var total_chunk_count := ceili(size / (chunk_size as float))
 		var chunk_ids: Array[int] = []
+		var last_ack_ms: Array[int] = [Time.get_ticks_msec()]
 
-		var acknowledge_chunk := func(id: int) -> void: chunk_ids.erase(id)
+		var acknowledge_chunk := func(id: int) -> void:
+			if id in chunk_ids:
+				chunk_ids.erase(id)
+				last_ack_ms[0] = Time.get_ticks_msec()
 		chunk_recieved.connect(acknowledge_chunk)
-		send_to_socket.call(_create_chunk_header(event, target, uncompressed_size, channel))
 
+		var header_err: Variant = send_to_socket.call(
+			_create_chunk_header(event, target, uncompressed_size, channel)
+		)
+		if header_err is int and header_err != OK:
+			chunk_recieved.disconnect(acknowledge_chunk)
+			_active_channels[channel] = false
+			return header_err as Error
+
+		var tree := Engine.get_main_loop() as SceneTree
 		for chunk_count in range(total_chunk_count):
 			while chunk_ids.size() >= PACKETS_PER_CHANNEL and not _cancelled:
-				await chunk_recieved
+				var elapsed := Time.get_ticks_msec() - last_ack_ms[0]
+				if elapsed >= CHUNK_ACK_TIMEOUT_MS:
+					chunk_recieved.disconnect(acknowledge_chunk)
+					_active_channels[channel] = false
+					return ERR_TIMEOUT
+				if tree != null:
+					var remaining_sec := maxf(0.01, (CHUNK_ACK_TIMEOUT_MS - elapsed) / 1000.0)
+					var timer := tree.create_timer(remaining_sec)
+					var timed_out: Array[bool] = [false]
+					var on_timeout := func() -> void:
+						timed_out[0] = true
+						chunk_recieved.emit(-1)
+					timer.timeout.connect(on_timeout)
+					await chunk_recieved
+					if timer.timeout.is_connected(on_timeout):
+						timer.timeout.disconnect(on_timeout)
+					if timed_out[0] and chunk_ids.size() >= PACKETS_PER_CHANNEL:
+						chunk_recieved.disconnect(acknowledge_chunk)
+						_active_channels[channel] = false
+						return ERR_TIMEOUT
+				else:
+					await chunk_recieved
 			if _cancelled:
 				chunk_recieved.disconnect(acknowledge_chunk)
 				_active_channels[channel] = false
@@ -365,11 +419,15 @@ class ChunkSender:
 			var chunk_data := compressed_data.slice(
 				chunk_count * chunk_size, mini((chunk_count + 1) * chunk_size, size)
 			)
-			send_to_socket.call(
+			var part_err: Variant = send_to_socket.call(
 				_create_chunk_data(
 					chunk_id, channel, chunk_data, chunk_count == (total_chunk_count - 1)
 				)
 			)
+			if part_err is int and part_err != OK:
+				chunk_recieved.disconnect(acknowledge_chunk)
+				_active_channels[channel] = false
+				return part_err as Error
 			increment_chunk_id()
 
 		chunk_recieved.disconnect(acknowledge_chunk)
@@ -390,33 +448,59 @@ class ChunkReceiver:
 	var message_targets: Dictionary[int, int]
 	var message_events: Dictionary[int, int]
 
+	func _clear_channel(channel: int) -> void:
+		messages.erase(channel)
+		message_events.erase(channel)
+		message_targets.erase(channel)
+		message_uncompressed_sizes.erase(channel)
+
 	## Returns whether the message is chunking related [i.e. if it has been handled by the chunking system]
 	func handle_potential_chunked_message(message: PackedByteArray) -> bool:
+		if message.is_empty():
+			return false
 		var flags := message.decode_u8(0)
-		if not (flags & (BinaryFlags.CHUNK_START_HEADER | BinaryFlags.CHUNK_PART)):
+		var is_start := bool(flags & BinaryFlags.CHUNK_START_HEADER)
+		var is_part := bool(flags & BinaryFlags.CHUNK_PART)
+		if not is_start and not is_part:
 			return false  # if this isn't chunking related we want to fast path this
-		if flags & BinaryFlags.CHUNK_START_HEADER:
+		if is_start and is_part:
+			return true
+		if is_start:
+			if message.size() < 10:
+				return true
 			var event := message.decode_u16(1)
 			var target := message.decode_s16(3)
 			var uncompressed_size := message.decode_u32(5)
 			var channel := message.decode_u8(9)
+			if channel >= MAX_CHANNELS:
+				return true
+			if uncompressed_size == 0 or uncompressed_size > MAX_UNCOMPRESSED_BYTES:
+				_clear_channel(channel)
+				return true
 			message_events[channel] = event
 			message_targets[channel] = target
 			message_uncompressed_sizes[channel] = uncompressed_size
 			messages[channel] = PackedByteArray()
-		if flags & BinaryFlags.CHUNK_PART:
+		elif is_part:
+			if message.size() < 6:
+				return true
 			var chunk_id := (message.decode_u16(1) << 8) | message.decode_u8(3)
 			var channel := message.decode_u8(4)
-			if not messages.has(channel):
+			if channel >= MAX_CHANNELS or not messages.has(channel):
+				return true
+			var payload_len := message.size() - 6
+			if messages[channel].size() + payload_len > MAX_COMPRESSED_CHANNEL_BYTES:
+				_clear_channel(channel)
 				return true
 			messages[channel].append_array(message.slice(6))
 			chunk_received.emit(chunk_id)
 			if flags & BinaryFlags.CHUNK_PART_LAST:
-				var decompressed := messages[channel].decompress(
-					message_uncompressed_sizes[channel], COMPRESSION_MODE
-				)
-				chunked_message.emit(
-					message_events[channel], message_targets[channel], decompressed
-				)
-				messages[channel] = PackedByteArray()  # Since messages can be very large, we clean up the data here.
+				var event: int = message_events[channel]
+				var target: int = message_targets[channel]
+				var expected_size: int = message_uncompressed_sizes[channel]
+				var compressed: PackedByteArray = messages[channel]
+				_clear_channel(channel)
+				var decompressed := compressed.decompress(expected_size, COMPRESSION_MODE)
+				if decompressed.size() == expected_size:
+					chunked_message.emit(event, target, decompressed)
 		return true
