@@ -43,7 +43,7 @@ func _complete() -> void:
 	(get_parent() as PromptInstance).close()
 
 
-func _on_month_text_submitted(from_unfocus: bool, new_text: String) -> void:
+func _on_month_text_submitted(new_text: String, from_unfocus: bool) -> void:
 	print(new_text)
 	print(month_edit.text)
 	if new_text.is_valid_int():
@@ -71,7 +71,7 @@ func _on_month_text_submitted(from_unfocus: bool, new_text: String) -> void:
 
 func _on_month_editing_toggled(toggled_on: bool) -> void:
 	if not toggled_on:
-		_on_month_text_submitted(true, month_edit.text)
+		_on_month_text_submitted(month_edit.text, true)
 		return
 	month_edit.text = ""
 

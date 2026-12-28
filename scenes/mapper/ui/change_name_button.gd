@@ -9,7 +9,7 @@ func _pressed() -> void:
 			var line_edit: LineEdit = info.get_node("LineEdit")
 			var button: Button = info.get_node("Button")
 			button.pressed.connect(prompt_finish.bind(line_edit))
-			line_edit.text_submitted.connect(prompt_finish.bind(line_edit))
+			line_edit.text_submitted.connect(prompt_finish.bind(line_edit).unbind(1))
 			_prompt.add_child(info)
 			
 func prompt_finish(line_edit: LineEdit) -> void:

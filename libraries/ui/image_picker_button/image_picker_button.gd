@@ -90,8 +90,7 @@ func _new_image(fname: String) -> void:
 
 func _ready() -> void:
 	if image_rect == null:
-		if not show_preview:
-			image_rect = content.find_child("Image")
+		image_rect = content.find_child("Image")
 	else:
 		content.find_child("Image").hide()
 

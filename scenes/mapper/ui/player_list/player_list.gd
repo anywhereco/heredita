@@ -161,9 +161,14 @@ func message_received(event: String, _player_id: int, details: Variant) -> void:
 	if event == "is2_player_operator_status_update":
 		var player_id: int = details.get("player_id")
 		var player: Player = State.room.players.getv(player_id)
-		var player_node := get_node(str(player_id))
+		var player_node := get_node_or_null(str(player_id))
+		if player == null or player_node == null:
+			return
+		var op_label := tr("mapper/rank.operator")
 		if details.get("operator"):
-			if player.rank < UserEnums.Rank.MODERATOR:
-				player_node.add_badge(BADGE_OPERATOR, tr("mapper/rank.operator"))
+			if player.rank < UserEnums.Rank.MODERATOR and player_node.elements.find_child(op_label, false, false) == null:
+				player_node.add_badge(BADGE_OPERATOR, op_label)
 		else:
-			player_node.elements.find_child(tr("mapper/rank.operator"), false, false).queue_free()
+			var badge: Node = player_node.elements.find_child(op_label, false, false)
+			if badge != null:
+				badge.queue_free()
