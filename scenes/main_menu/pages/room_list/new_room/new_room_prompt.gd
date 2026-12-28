@@ -4,9 +4,20 @@ const GALLERY := preload("res://scenes/main_menu/pages/room_list/new_room/galler
 
 ## When the gallery is made, *the same mapdata* is sent to it!!
 #eventually this will be an actual Map object
-var map := ReactiveMapData.new(MapFileIO.load_from_file("res://assets/map/maps/map.hmp").val() as MapData)
+var map := ReactiveMapData.new(_load_default_map())
 var _image: Image = null
 @onready var roomname: LineEdit = %Name
+
+
+static func _load_default_map() -> MapData:
+	var result := MapFileIO.load_from_file("res://assets/map/maps/map.hmp")
+	if result.is_ok():
+		return result.val() as MapData
+	push_error("Failed to load default map (error %s)" % str(result.err_code()))
+	var fallback := MapData.new()
+	fallback.image = Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	fallback.map_width = 1
+	return fallback
 
 
 func change_map_data(_map: ReactiveMapData) -> void:
